@@ -9,6 +9,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from .audit import Run
+from .report import dmarc_unreadable
 
 _BLOCKING = {"SPF-MISSING", "SPF-MULTIPLE", "SPF-PASS-ALL", "SPF-LOOKUP-LIMIT", "SPF-MX-LIMIT",
              "SPF-TARGET-NONE", "SPF-SYNTAX", "SPF-VOID-LIMIT", "DKIM-MISSING", "DKIM-WEAK-KEY",
@@ -36,6 +37,7 @@ class Plan:
     hold: bool = False
     hold_lines: list[str] = field(default_factory=list)
     missing_rua: bool = False
+    unreadable: bool = False
 
 
 def _position(run: Run, blocking: list[str]) -> int:
@@ -82,7 +84,12 @@ def build_plan(run: Run, rua_summary=None) -> Plan:
         s.status = "done" if i < pos else ("current" if i == pos else "next")
     if blocking and pos > 0:
         stages[0].status = "open"  # the policy is ahead of the fixes: never call them done
+    unreadable = dmarc_unreadable(run)
+    if unreadable:  # the current policy is unknown, so no stage can be called current or done
+        for s in stages:
+            s.status = "next"
     plan = Plan(d, stages, blocking)
+    plan.unreadable = unreadable
     plan.missing_rua = any(f.id == "DMARC-NO-RUA" for f in run.findings)
     if rua_summary is not None and rua_summary.failing:
         plan.hold = True
@@ -96,6 +103,9 @@ def build_plan(run: Run, rua_summary=None) -> Plan:
 
 def render_plan(plan: Plan) -> str:
     lines = [f"# Staged plan to p=reject: {plan.domain}", ""]
+    if plan.unreadable:
+        lines += ["**Re-run the audit first:** the DMARC record could not be read (DNS error), "
+                  "so the current stage is unknown.", ""]
     if plan.blocking:
         lines += ["Blockers to fix before tightening the policy (from the audit): "
                   + ", ".join(plan.blocking), ""]

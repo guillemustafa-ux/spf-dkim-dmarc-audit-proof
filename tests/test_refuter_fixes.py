@@ -174,3 +174,12 @@ def test_y4_missing_rua_comes_from_the_finding_not_a_substring():
 def test_y5_dotted_netmask_prefix_is_a_syntax_error():
     _, ids = spf_ids("v=spf1 ip4:192.0.2.0/255.255.255.0 -all")
     assert "SPF-SYNTAX" in ids
+
+
+def test_y6_unreadable_dmarc_is_shown_as_unknown_and_the_plan_asks_for_a_rerun():
+    from mailaudit.report import render_report
+    z = {**SHARED, **baseline(D)}
+    run = audit(D, FakeResolver(z, failing=frozenset({f"_dmarc.{D}"})), ["s1"], "2026-11-30")
+    assert "| DMARC record | unknown (DNS error) |" in render_report(run)
+    p = build_plan(run)
+    assert "current" not in [s.status for s in p.stages] and "Re-run the audit" in render_plan(p)

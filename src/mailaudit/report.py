@@ -13,15 +13,22 @@ def _code(text) -> str:
     return "`" + str(text).replace("`", "'") + "`" if text not in (None, "") else "none"
 
 
+def dmarc_unreadable(run: Run) -> bool:
+    """The DMARC record itself could not be read (not a §7.1 authorization lookup)."""
+    return any(f.id == "DMARC-DNS-ERROR" and not f.subject for f in run.findings)
+
+
 def observed_rows(run: Run) -> list[tuple[str, str]]:
     o = run.observations
+    unknown = "unknown (DNS error)"
+    dmarc_unread = dmarc_unreadable(run)
     rows = [
         ("SPF record", _code(o.get("spf_record"))),
         ("SPF DNS lookups", f"{o.get('spf_lookups', 0)} of 10"),
         ("SPF void lookups", f"{o.get('spf_void_lookups', 0)} of 2"),
-        ("DMARC record", _code(o.get("dmarc_record"))),
-        ("DMARC policy", f"p={o.get('dmarc_policy')}, pct={o.get('dmarc_pct')}"
-         if o.get("dmarc_record") else "none"),
+        ("DMARC record", unknown if dmarc_unread else _code(o.get("dmarc_record"))),
+        ("DMARC policy", unknown if dmarc_unread else (
+            f"p={o.get('dmarc_policy')}, pct={o.get('dmarc_pct')}" if o.get("dmarc_record") else "none")),
     ]
     for sel, k in sorted((o.get("dkim_keys") or {}).items()):
         desc = f"{k['type']} {k['bits']} bits" if k.get("bits") else (k.get("type") or "no usable key")

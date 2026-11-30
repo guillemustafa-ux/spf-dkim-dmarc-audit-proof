@@ -15,7 +15,8 @@
 
 ## Notes
 
-- No authserv-id given: trusted the topmost Authentication-Results header (mx.receiver.example). Pass the receiver's authserv-id to rule out a forged header.
+- No authserv-id given: trusted the topmost Authentication-Results header (mx.receiver.example). Pass the receiver's authserv-id to ignore headers added by other hosts.
+- A header forged with the receiver's own authserv-id is only removed if the receiving border MTA strips it (RFC 8601 §5, §7.1); this reader cannot tell.
 - DKIM signatures are not verified cryptographically here; results come from the receiver's Authentication-Results.
 
 Authentication is one input to filtering; sender reputation and content also count. This reader explains authentication and alignment only.

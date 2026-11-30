@@ -172,7 +172,10 @@ def analyze(raw: str, authserv_id: str | None = None, adkim: str = "r", aspf: st
     if authserv_id is None and parsed:
         authserv_id, assumed = parsed[0][0], True
         notes.append(f"No authserv-id given: trusted the topmost Authentication-Results header "
-                     f"({authserv_id}). Pass the receiver's authserv-id to rule out a forged header.")
+                     f"({authserv_id}). Pass the receiver's authserv-id to ignore headers added "
+                     f"by other hosts.")
+    notes.append("A header forged with the receiver's own authserv-id is only removed if the "
+                 "receiving border MTA strips it (RFC 8601 §5, §7.1); this reader cannot tell.")
     wanted = normalize(authserv_id) if authserv_id else None
     trusted = [r for aid, rs in parsed if aid == wanted for r in rs]
     ignored = sum(1 for aid, _ in parsed if aid != wanted)

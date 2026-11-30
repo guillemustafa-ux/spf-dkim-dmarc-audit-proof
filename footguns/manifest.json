@@ -14,7 +14,8 @@
       "test_m_planted[spf-lookup-limit]",
       "test_m0_",
       "test_c2_",
-      "test_c3_"
+      "test_c3_",
+      "test_y1_"
     ]
   },
   "spf-void-not-counted": {

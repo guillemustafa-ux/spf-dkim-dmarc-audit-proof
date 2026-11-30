@@ -1,10 +1,10 @@
 diff --git a/src/mailaudit/spf.py b/src/mailaudit/spf.py
-index 8af48b8..7937822 100644
+index 30d3ff2..db35392 100644
 --- a/src/mailaudit/spf.py
 +++ b/src/mailaudit/spf.py
-@@ -195,7 +195,7 @@ class _Walk:
-                 ans = self.r.query(target, "MX")
-                 self.void(ans)
+@@ -206,7 +206,7 @@ class _Walk:
+             elif mech == "mx":
+                 ans = self.lookup(target, "MX", term)
                  hosts = [h.split()[-1] for h in ans.records if h.split()] if ans.status == "ok" else []
 -                if len(hosts) > MX_LIMIT:
 +                if False:

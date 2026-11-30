@@ -1,5 +1,5 @@
 diff --git a/src/mailaudit/spf.py b/src/mailaudit/spf.py
-index 8af48b8..d76b24d 100644
+index 30d3ff2..2e88c35 100644
 --- a/src/mailaudit/spf.py
 +++ b/src/mailaudit/spf.py
 @@ -63,8 +63,7 @@ class _Walk:
@@ -10,5 +10,5 @@ index 8af48b8..d76b24d 100644
 -            self.res.voids += 1
 +        return  # footgun: void lookups are not counted
  
-     def fetch(self, domain: str, via: str) -> str | None:
-         """SPF record of an include or redirect target; findings on failure."""
+     def lookup(self, name: str, rtype: str, term: str):
+         """Query a mechanism target; count a void answer, report a DNS error."""

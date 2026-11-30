@@ -1,8 +1,8 @@
 diff --git a/src/mailaudit/spf.py b/src/mailaudit/spf.py
-index 8af48b8..0a085ae 100644
+index 30d3ff2..7ee505f 100644
 --- a/src/mailaudit/spf.py
 +++ b/src/mailaudit/spf.py
-@@ -258,7 +258,7 @@ def check_spf(domain: str, resolver: Resolver) -> SpfResult:
+@@ -267,7 +267,7 @@ def check_spf(domain: str, resolver: Resolver) -> SpfResult:
                        "Not an error by itself. Move to -all once every sender is listed, "
                        "knowing that RFC 7489 §10.1 warns -all can cause rejection before any "
                        "DMARC processing takes place."))

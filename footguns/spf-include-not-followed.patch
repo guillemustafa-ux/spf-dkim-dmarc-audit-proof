@@ -1,14 +1,14 @@
 diff --git a/src/mailaudit/spf.py b/src/mailaudit/spf.py
-index 8af48b8..c99ebf1 100644
+index 30d3ff2..fcbeda9 100644
 --- a/src/mailaudit/spf.py
 +++ b/src/mailaudit/spf.py
-@@ -180,8 +180,7 @@ class _Walk:
+@@ -194,8 +194,7 @@ class _Walk:
                  continue
              if mech == "include":
                  sub = self.fetch(target, "include")
 -                if sub is not None:
 -                    self.walk(target, sub, depth + 1)
 +                pass  # footgun: included records are not walked
-             elif mech == "a":
-                 self.void(self.r.query(target, "A"))
-             elif mech == "exists":
+             elif mech in ("a", "exists"):
+                 self.lookup(target, "A", term)
+             elif mech == "ptr":

@@ -114,7 +114,7 @@ fail. The mapping is the observed one; tests are not edited to fit it.
 | Footgun | What it breaks | Tests that go red |
 |---|---|---|
 | `spf-include-not-followed` | included records are not walked | c3, planted `spf-include-pass-all`, m0 |
-| `spf-limit-off-by-one` | 11 lookups pass | c2, c3, planted `spf-lookup-limit`, m0, e1 |
+| `spf-limit-off-by-one` | 11 lookups pass | c2, c3, y1, planted `spf-lookup-limit`, m0, e1 |
 | `spf-void-not-counted` | void lookups ignored | c8, c9, planted `spf-void-limit`, m0, e1 |
 | `spf-mx-hosts-not-capped` | 11 MX hosts accepted | c7, planted `spf-mx-limit`, m0 |
 | `dmarc-external-rua-trusted` | reports to another domain accepted without its consent | planted `dmarc-ext-unauth`, x3, m0 |

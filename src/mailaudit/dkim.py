@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import base64
 import binascii
-import textwrap
 from dataclasses import dataclass, field
 
 from cryptography.hazmat.primitives import serialization
@@ -37,14 +36,11 @@ def parse_tag_list(record: str) -> dict[str, str]:
 
 
 def rsa_bits(der: bytes) -> int:
-    """Modulus size of an RSA key given as SubjectPublicKeyInfo or bare RSAPublicKey DER."""
-    try:
-        key = serialization.load_der_public_key(der)
-    except ValueError:
-        pem = ("-----BEGIN RSA PUBLIC KEY-----\n"
-               + "\n".join(textwrap.wrap(base64.b64encode(der).decode(), 64))
-               + "\n-----END RSA PUBLIC KEY-----\n")
-        key = serialization.load_pem_public_key(pem.encode())
+    """Modulus size of an RSA key given as SubjectPublicKeyInfo or bare RSAPublicKey DER.
+
+    load_der_public_key reads both forms; the test control dkim-ed25519-and-pkcs1 pins that.
+    """
+    key = serialization.load_der_public_key(der)
     if not isinstance(key, rsa.RSAPublicKey):
         raise ValueError("not an RSA key")
     return key.key_size

@@ -7,7 +7,8 @@ A footgun disables one check. The suite must go red in exactly the tests the
 manifest names (substring match on the pytest node id): a footgun that leaves an
 expected test green ("missing") or breaks a test it should not ("unexpected")
 exits 1. The mapping in the manifest is the observed one; tests are never edited
-to fit it. Exit 2 means the run itself broke (patch did not apply, no report).
+to fit it. Exit 2 means the run itself broke (patch did not apply, no report); a
+failed revert also exits 2 and stops the run, leaving the patch applied.
 """
 from __future__ import annotations
 
@@ -40,7 +41,9 @@ def run_one(name: str) -> int:
     if git("apply", "--check", str(patch)).returncode != 0:
         print(f"{name}: patch does not apply cleanly")
         return 2
-    git("apply", str(patch))
+    if git("apply", str(patch)).returncode != 0:
+        print(f"{name}: git apply failed after a clean --check")
+        return 2
     try:
         with tempfile.TemporaryDirectory() as tmp:
             junit = Path(tmp) / "junit.xml"
@@ -51,7 +54,11 @@ def run_one(name: str) -> int:
                 return 2
             failed = failed_tests(junit)
     finally:
-        git("apply", "-R", str(patch))
+        if git("apply", "-R", str(patch)).returncode != 0:
+            # the working tree still carries the footgun: stop before any other run reads it
+            print(f"{name}: git apply -R failed; the patch is still applied, "
+                  "revert it by hand before running anything else", file=sys.stderr)
+            raise SystemExit(2)
     expected = entry["expectedFailures"]
     missing = [e for e in expected if not any(e in f for f in failed)]
     unexpected = [f for f in failed if not any(e in f for e in expected)]

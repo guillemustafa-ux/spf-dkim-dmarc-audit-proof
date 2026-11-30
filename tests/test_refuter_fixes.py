@@ -183,3 +183,19 @@ def test_y6_unreadable_dmarc_is_shown_as_unknown_and_the_plan_asks_for_a_rerun()
     assert "| DMARC record | unknown (DNS error) |" in render_report(run)
     p = build_plan(run)
     assert "current" not in [s.status for s in p.stages] and "Re-run the audit" in render_plan(p)
+
+
+def test_y7_plan_reads_pct_as_a_number_and_flags_an_invalid_one():
+    def current(rec):
+        return [s.status for s in build_plan(run_with_dmarc(rec)).stages].index("current")
+    assert current(f"v=DMARC1; p=quarantine; pct=0100; rua=mailto:dmarc@{D}") == 3
+    assert current(f"v=DMARC1; p=quarantine; pct=050; rua=mailto:dmarc@{D}") == 2
+    for bad in ("abc", "150", "", "²"):
+        p = build_plan(run_with_dmarc(f"v=DMARC1; p=quarantine; pct={bad}; rua=mailto:dmarc@{D}"))
+        assert [s.status for s in p.stages].index("current") == 2  # never "quarantine all" done
+        assert "Fix pct= first" in render_plan(p)
+    assert "Fix pct=" not in render_plan(build_plan(run_with_dmarc(
+        f"v=DMARC1; p=quarantine; pct=25; rua=mailto:dmarc@{D}")))
+    for policy in ("none", "reject"):  # the line shows whatever the policy
+        assert "Fix pct= first" in render_plan(build_plan(run_with_dmarc(
+            f"v=DMARC1; p={policy}; pct=abc; rua=mailto:dmarc@{D}")))

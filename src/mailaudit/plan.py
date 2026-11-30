@@ -38,6 +38,13 @@ class Plan:
     hold_lines: list[str] = field(default_factory=list)
     missing_rua: bool = False
     unreadable: bool = False
+    invalid_pct: bool = False
+
+
+def _pct(run: Run) -> int | None:
+    """pct= as a number (default 100), or None when it is not an integer from 0 to 100."""
+    raw = str(run.observations.get("dmarc_pct", "100"))
+    return int(raw) if raw.isascii() and raw.isdigit() and int(raw) <= 100 else None
 
 
 def _position(run: Run, blocking: list[str]) -> int:
@@ -47,11 +54,11 @@ def _position(run: Run, blocking: list[str]) -> int:
     """
     o = run.observations
     p = o.get("dmarc_policy")
-    pct = str(o.get("dmarc_pct") or "100")
     if p == "reject":
         return 4
     if p == "quarantine":
-        return 2 if pct != "100" else 3
+        pct = _pct(run)
+        return 3 if pct == 100 else 2  # an invalid pct never counts as "quarantine all"
     return 0 if blocking else 1
 
 
@@ -91,6 +98,7 @@ def build_plan(run: Run, rua_summary=None) -> Plan:
     plan = Plan(d, stages, blocking)
     plan.unreadable = unreadable
     plan.missing_rua = any(f.id == "DMARC-NO-RUA" for f in run.findings)
+    plan.invalid_pct = bool(run.observations.get("dmarc_record")) and _pct(run) is None
     if rua_summary is not None and rua_summary.failing:
         plan.hold = True
         failing = sum(r.failing for r in rua_summary.failing)
@@ -109,6 +117,9 @@ def render_plan(plan: Plan) -> str:
     if plan.blocking:
         lines += ["Blockers to fix before tightening the policy (from the audit): "
                   + ", ".join(plan.blocking), ""]
+    if plan.invalid_pct:
+        lines += ["Fix pct= first: it is not an integer from 0 to 100 (RFC 7489 §6.3). Use "
+                  "pct=<0-100> or remove it (default 100).", ""]
     if plan.missing_rua:
         lines += ["Add rua= to the current record first: without aggregate reports there is "
                   "nothing to check before the next step. Keep the current p= while you do.", ""]

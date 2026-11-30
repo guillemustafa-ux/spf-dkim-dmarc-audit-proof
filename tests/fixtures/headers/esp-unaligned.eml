@@ -1,0 +1,19 @@
+Authentication-Results: mx.receiver.example;
+	spf=pass (receiver: domain of bounce@bounce.esp.example designates
+	 192.0.2.10 as permitted sender) smtp.mailfrom=bounce@bounce.esp.example;
+	dkim=pass (2048-bit key) header.d=esp.example header.s=s1 header.i=@esp.example;
+	dmarc=fail (p=QUARANTINE) header.from=acme.example
+Received-SPF: pass (mx.receiver.example: domain of bounce@bounce.esp.example
+ designates 192.0.2.10 as permitted sender) client-ip=192.0.2.10;
+ envelope-from=bounce@bounce.esp.example; helo=mta1.esp.example;
+DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/relaxed; d=esp.example; s=s1;
+	h=from:to:subject:date:message-id; bh=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=;
+	b=BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB
+	 BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB
+From: Acme News <news@acme.example>
+To: reader@receiver.example
+Subject: November newsletter
+Date: Mon, 30 Nov 2026 12:00:00 +0000
+Message-ID: <n1@esp.example>
+
+Fixture body.

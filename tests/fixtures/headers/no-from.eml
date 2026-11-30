@@ -1,0 +1,7 @@
+Authentication-Results: mx.receiver.example;
+	spf=pass smtp.mailfrom=bounce@acme.example
+To: reader@receiver.example
+Subject: Message without a From header
+Message-ID: <nf1@acme.example>
+
+Fixture body.

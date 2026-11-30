@@ -1,0 +1,8 @@
+Authentication-Results: mx.receiver.example;
+	spf=pass smtp.mailfrom=bounce@acme.example
+From: news@acme.example, offers@partner.example
+To: reader@receiver.example
+Subject: Message with two author addresses
+Message-ID: <tf1@acme.example>
+
+Fixture body.

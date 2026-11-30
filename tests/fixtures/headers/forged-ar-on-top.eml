@@ -1,0 +1,15 @@
+Authentication-Results: mx.forged.example; spf=pass smtp.mailfrom=acme.example;
+	dkim=pass header.d=acme.example header.s=sel1; dmarc=pass header.from=acme.example
+Authentication-Results: mx.receiver.example;
+	spf=fail smtp.mailfrom=promo@lookalike.example;
+	dkim=none;
+	dmarc=fail header.from=acme.example
+Received-SPF: fail (mx.receiver.example: domain of promo@lookalike.example does
+ not designate 203.0.113.66 as permitted sender) client-ip=203.0.113.66;
+ envelope-from=promo@lookalike.example; helo=smtp.lookalike.example;
+From: Acme Security <security@acme.example>
+To: reader@receiver.example
+Subject: Verify your account
+Message-ID: <x1@lookalike.example>
+
+Fixture body.

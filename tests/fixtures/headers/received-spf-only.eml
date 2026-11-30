@@ -1,0 +1,8 @@
+Received-SPF: pass (relay.receiver.example: domain of alerts@acme.example
+ designates 198.51.100.20 as permitted sender) client-ip=198.51.100.20;
+ envelope-from="alerts@acme.example"; helo=out.acme.example;
+DKIM-Signature: v=1; a=rsa-sha256; d=acme.example; s=sel2026; h=from:to; bh=AAAA; b=BBBB
+From: Acme Alerts <alerts@acme.example>
+To: reader@receiver.example
+Subject: Headers without Authentication-Results
+Message-ID: <r1@acme.example>

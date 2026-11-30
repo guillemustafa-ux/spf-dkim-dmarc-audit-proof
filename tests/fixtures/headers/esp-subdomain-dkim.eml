@@ -1,0 +1,12 @@
+Authentication-Results: mx.receiver.example;
+	spf=pass smtp.mailfrom=bounce@bounce.esp.example;
+	dkim=pass header.d=mail.acme.example header.s=esp2026;
+	dmarc=pass header.from=acme.example
+DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/relaxed; d=mail.acme.example;
+	s=esp2026; h=from:to:subject; bh=AAAA; b=BBBB
+From: "Acme Billing" <billing@acme.example>
+To: reader@receiver.example
+Subject: Your invoice
+Message-ID: <n2@esp.example>
+
+Fixture body.

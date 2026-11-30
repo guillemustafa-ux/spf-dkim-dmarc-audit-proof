@@ -1,0 +1,11 @@
+Authentication-Results: mx.receiver.example;
+	spf=pass smtp.mailfrom=bounce@bounce.esp.example;
+	dkim=fail (signature did not verify) header.d=acme.example header.s=s1;
+	dmarc=pass header.from=acme.example
+DKIM-Signature: v=1; a=rsa-sha256; d=acme.example; s=s1; h=from:to; bh=AAAA; b=BBBB
+From: news@acme.example
+To: reader@receiver.example
+Subject: Disagreement fixture
+Message-ID: <d1@acme.example>
+
+Fixture body.

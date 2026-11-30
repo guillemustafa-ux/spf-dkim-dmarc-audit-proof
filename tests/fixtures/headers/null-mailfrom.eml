@@ -1,0 +1,9 @@
+Authentication-Results: mx.receiver.example;
+	spf=pass smtp.mailfrom="" smtp.helo=mta.acme.example;
+	dmarc=pass header.from=acme.example
+From: Mail Delivery System <mailer-daemon@acme.example>
+To: reader@receiver.example
+Subject: Delivery status notification
+Message-ID: <dsn1@acme.example>
+
+Fixture body.

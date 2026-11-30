@@ -121,7 +121,8 @@ def check_dmarc(domain: str, resolver: Resolver) -> DmarcResult:
                         "quarantine under p=reject."))
 
     sp = seen.get("sp")
-    if sp is not None and p in POLICIES:
+    # §6.3: sp is ignored for records published on subdomains of an org domain.
+    if sp is not None and p in POLICIES and organizational_domain(policy_domain) == policy_domain:
         if sp not in POLICIES:
             add(Finding("DMARC-INVALID", "high", "Invalid sp= tag", recs[0], "RFC 7489 §6.3",
                         "Use sp=none, sp=quarantine or sp=reject.", subject="sp"))

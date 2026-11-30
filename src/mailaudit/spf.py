@@ -66,6 +66,17 @@ class _Walk:
         if answer.void:
             self.res.voids += 1
 
+    def lookup(self, name: str, rtype: str, term: str):
+        """Query a mechanism target; count a void answer, report a DNS error."""
+        ans = self.r.query(name, rtype)
+        self.void(ans)
+        if ans.status == ERROR:
+            self.add(Finding("SPF-DNS-ERROR", "medium", f"DNS error resolving the target of {term}",
+                             f"{name} {rtype}: {', '.join(ans.records)}", "RFC 7208 §5",
+                             "Re-run; a timeout is not the same as a name with no records.",
+                             subject=name))
+        return ans
+
     def fetch(self, domain: str, via: str) -> str | None:
         """SPF record of an include or redirect target; findings on failure."""
         ans = self.r.query(domain, "TXT")
@@ -134,6 +145,9 @@ class _Walk:
                 continue
             mech, arg, cidr = m.group(2).lower(), m.group(3), m.group(4) or ""
             if mech in ("ip4", "ip6"):
+                if cidr and not re.fullmatch(r"/\d{1,3}", cidr):  # ABNF: "/" 1*DIGIT, no netmask
+                    self.syntax(domain, term, f"invalid {mech} prefix")
+                    continue
                 try:
                     net = (ipaddress.IPv4Network if mech == "ip4" else ipaddress.IPv6Network)
                     net(f"{arg}{cidr}", strict=False)
@@ -147,9 +161,9 @@ class _Walk:
         for name in ("redirect", "exp"):
             if modifiers.get(name, 0) > 1:
                 self.syntax(domain, f"{name}=", f"{name} appears more than once")
-        if any(f.id == "SPF-SYNTAX" and f.subject.startswith(f"{domain} ") for f in self.res.findings):
-            return "syntax"
-        # Pass 2: evaluation order; nothing after the first "all" is tested (§5.1).
+        # Pass 2: evaluation order; nothing after the first "all" is tested (§5.1). A syntax
+        # error already makes the record permerror; the well-formed terms are still walked so
+        # every other defect in the record is reported too.
         for i, (term, m) in enumerate(mechanisms):
             qual = m.group(1) or "+"
             mech = m.group(2).lower()
@@ -182,27 +196,22 @@ class _Walk:
                 sub = self.fetch(target, "include")
                 if sub is not None:
                     self.walk(target, sub, depth + 1)
-            elif mech == "a":
-                self.void(self.r.query(target, "A"))
-            elif mech == "exists":
-                self.void(self.r.query(target, "A"))
+            elif mech in ("a", "exists"):
+                self.lookup(target, "A", term)
             elif mech == "ptr":
                 self.add(Finding("SPF-PTR", "medium", "ptr mechanism used",
                                  f"{domain}: {term}", "RFC 7208 §5.5",
                                  "Replace ptr with ip4/ip6 or a/mx terms; ptr SHOULD NOT be used.",
                                  subject=domain))
             elif mech == "mx":
-                ans = self.r.query(target, "MX")
-                self.void(ans)
+                ans = self.lookup(target, "MX", term)
                 hosts = [h.split()[-1] for h in ans.records if h.split()] if ans.status == "ok" else []
                 if len(hosts) > MX_LIMIT:
                     self.add(Finding(
                         "SPF-MX-LIMIT", "critical", f"mx resolves to more than {MX_LIMIT} hosts (permerror)",
                         f"{domain}: {term} -> {len(hosts)} MX hosts", "RFC 7208 §4.6.4",
                         "List the sending IPs with ip4/ip6 instead of mx.", subject=target))
-                else:
-                    for h in hosts:
-                        self.r.query(h, "A")
+                # The MX hosts' own addresses are not resolved: the limit above only needs the count.
         if all_q is None and redirect:
             self.count(domain, f"redirect={redirect}")
             if "%" in redirect:

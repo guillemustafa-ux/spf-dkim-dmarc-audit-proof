@@ -25,7 +25,7 @@ class Stage:
     title: str
     record: str
     note: str
-    status: str = "next"  # done | current | next
+    status: str = "next"  # done | open | current | next
 
 
 @dataclass
@@ -62,7 +62,9 @@ def build_plan(run: Run, rua_summary=None) -> Plan:
               "Every service that sends as this domain signs with DKIM d= in this domain or sends "
               "from an SPF-aligned return path. Re-run the audit until no SPF/DKIM blocker is left."),
         Stage("Monitor", f"v=DMARC1; p=none; rua={rua_addr}",
-              "Collect reports; nothing is blocked yet. " + RUA_CHECK),
+              "Collect reports; with p=none the domain owner \"requests no specific action be "
+              "taken regarding delivery of messages\" (RFC 7489 §6.3). "
+              + RUA_CHECK),
         Stage("Quarantine a sample", f"v=DMARC1; p=quarantine; pct=25; rua={rua_addr}",
               "The policy applies to 25% of failing mail; the rest gets the receiver's normal "
               "classification (RFC 7489 §6.6.4). "
@@ -78,9 +80,10 @@ def build_plan(run: Run, rua_summary=None) -> Plan:
     pos = _position(run, blocking)
     for i, s in enumerate(stages):
         s.status = "done" if i < pos else ("current" if i == pos else "next")
+    if blocking and pos > 0:
+        stages[0].status = "open"  # the policy is ahead of the fixes: never call them done
     plan = Plan(d, stages, blocking)
-    plan.missing_rua = bool(run.observations.get("dmarc_record")) and \
-        "rua=" not in run.observations["dmarc_record"].lower()
+    plan.missing_rua = any(f.id == "DMARC-NO-RUA" for f in run.findings)
     if rua_summary is not None and rua_summary.failing:
         plan.hold = True
         failing = sum(r.failing for r in rua_summary.failing)
@@ -103,6 +106,7 @@ def render_plan(plan: Plan) -> str:
         lines += ["**Hold: do not tighten the policy yet.** Sources failing DMARC in the reports:", ""]
         lines += [f"- {h}" for h in plan.hold_lines] + [""]
     for i, s in enumerate(plan.stages, 1):
-        mark = {"done": "done", "current": "current step", "next": "next"}[s.status]
+        mark = {"done": "done", "open": "blockers open", "current": "current step",
+                "next": "next"}[s.status]
         lines += [f"## {i}. {s.title} ({mark})", "", f"Record: `{s.record}`", "", s.note, ""]
     return "\n".join(lines).rstrip() + "\n"

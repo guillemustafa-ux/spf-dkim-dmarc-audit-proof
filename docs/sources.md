@@ -26,10 +26,11 @@ Microsoft, Klaviyo or any other) is made in this repository.
 | ptr should not be used (`SPF-PTR`) | §5.5 | "This mechanism SHOULD NOT be published." |
 | ~all is weaker than -all (`SPF-SOFTFAIL-ALL`, reported as low) | §2.6.5 | "A "softfail" result is a weak statement by the publishing ADMD that the host is probably not authorized." |
 
-How the tool reads §4.6.4 for `mx`: each MX host is resolved with one A query (as for
-an IPv4 client), so an MX set of more than 10 hosts needs more than 10 address queries
-and is reported as permerror. A host that itself has several addresses is not counted
-separately. This is the tool's reading of the sentence above, not a quote.
+How the tool reads §4.6.4 for `mx`: an IPv4 evaluator resolves each MX host with one A
+query, so an MX set of more than 10 hosts would need more than 10 address queries; the
+tool reports that as permerror. It counts the MX hosts and does not resolve their
+addresses, so a host with several addresses is not counted separately. This is the tool's
+reading of the sentence above, not a quote.
 
 ## DMARC: RFC 7489
 

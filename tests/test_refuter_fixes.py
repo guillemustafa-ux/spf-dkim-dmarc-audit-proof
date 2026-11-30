@@ -141,3 +141,36 @@ def test_a2_keys_between_1024_and_2048_bits_are_reported():
 def test_a3_odd_inputs_do_not_crash():
     check_dmarc(D, FakeResolver({f"_dmarc.{D}": {"TXT": ["v=DMARC1; p=reject; pct=²"]}}))
     spf_ids("v=spf1 mx -all", {D: {"TXT": ["v=spf1 mx -all"], "MX": [""]}})
+
+
+# Recheck of 2026-11-30, tags (y1)..(y5): defects introduced by the first fix batch.
+
+def test_y1_a_syntax_error_does_not_hide_the_rest_of_the_record():
+    eleven = " ".join(f"include:inc{i}.esp.example" for i in range(11))
+    r, ids = spf_ids(f"v=spf1 {eleven} ip4:192.0.2.300 -all")
+    assert r.lookups == 11 and {"SPF-SYNTAX", "SPF-LOOKUP-LIMIT"} <= ids
+    _, ids = spf_ids("v=spf1 include:_spf.esp.example ip4:192.0.2.300 +all")
+    assert {"SPF-SYNTAX", "SPF-PASS-ALL"} <= ids
+
+
+def test_y2_dns_errors_on_a_mx_exists_targets_are_reported():
+    z = {**SHARED, D: {"TXT": ["v=spf1 a:err.h.example mx:err.m.example exists:err.e.example -all"]}}
+    r = check_spf(D, FakeResolver(z, failing=frozenset({"err.h.example", "err.m.example", "err.e.example"})))
+    assert {f.key for f in r.findings} == {"SPF-DNS-ERROR:err.h.example", "SPF-DNS-ERROR:err.m.example",
+                                           "SPF-DNS-ERROR:err.e.example"}
+
+
+def test_y3_plan_does_not_mark_fixes_done_while_blockers_are_open():
+    z = {**SHARED, **baseline(D), D: {"TXT": ["v=spf1 +all"]}}
+    p = build_plan(audit(D, FakeResolver(z), ["s1"], "2026-11-30"))
+    assert p.stages[0].status == "open" and "blockers open" in render_plan(p)
+
+
+def test_y4_missing_rua_comes_from_the_finding_not_a_substring():
+    assert not build_plan(run_with_dmarc("v=DMARC1; p=reject; rua = mailto:x@acme.example")).missing_rua
+    assert build_plan(run_with_dmarc("v=DMARC1; p=reject; rua=")).missing_rua
+
+
+def test_y5_dotted_netmask_prefix_is_a_syntax_error():
+    _, ids = spf_ids("v=spf1 ip4:192.0.2.0/255.255.255.0 -all")
+    assert "SPF-SYNTAX" in ids

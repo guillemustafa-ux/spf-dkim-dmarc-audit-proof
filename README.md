@@ -38,7 +38,7 @@ sentence are quoted in [docs/sources.md](docs/sources.md).
 ```bash
 python -m venv .venv && . .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install -e ".[test]"
-python -m pytest -q                                   # 94 tests
+python -m pytest -q                                   # 99 tests
 
 # Offline, against the sample zone (exit 1: critical or high findings present)
 mailaudit audit acme-shop.example -s s1 -s s2 --zone-file examples/zones/before.json --json before.json
@@ -71,7 +71,8 @@ python scripts/build_examples.py                     # regenerate examples/ (tes
 | DKIM, per selector | `DKIM-MISSING` high, `DKIM-REVOKED` medium, `DKIM-WEAK-KEY` critical (under 1024 bits), `DKIM-1024` medium (1024 to 2047 bits), `DKIM-MALFORMED` high, `DKIM-MULTIPLE` medium, `DKIM-DNS-ERROR` medium | RFC 6376, RFC 8301 |
 | Optional extras | `MTASTS-MISSING` info, `MTASTS-SYNTAX` low, `TLSRPT-MISSING` info, `TLSRPT-SYNTAX` low, `MTASTS-DNS-ERROR` info (DNS records only) | RFC 8461, RFC 8460 |
 
-A DNS error (a timeout, for example) is reported as a `*-DNS-ERROR` finding, never as a
+A DNS error (a timeout, for example) on any query the audit makes, record lookups and
+`a`/`mx`/`exists` targets included, is reported as a `*-DNS-ERROR` finding, never as a
 missing record. `~all` is reported as low, not as an error; RFC 7489 §10.1 notes that `-all`
 can cause rejection before any DMARC processing takes place. Strict alignment (`adkim=s`,
 `aspf=s`) is reported as info, with what it can break. A test (x10) fails if the code can
@@ -79,7 +80,9 @@ emit a finding ID that this table does not list.
 
 ### How the SPF count works
 
-The record's syntax is checked first (RFC 7208 §4.6). Then it is walked the way an
+The record's syntax is checked first (RFC 7208 §4.6); a syntax error makes the whole
+record permerror, and the well-formed terms are still walked so every other defect is
+reported too. The record is walked the way an
 evaluator would walk it for a sender that matches no term, which is the worst case: every
 `include`, `a`, `mx`, `ptr`, `exists` and `redirect` up to the first `all` is counted,
 through every nested include (§4.6.4); terms after the first `all` are never evaluated

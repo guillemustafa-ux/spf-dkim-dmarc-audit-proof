@@ -10,7 +10,7 @@ Every service that sends as this domain signs with DKIM d= in this domain or sen
 
 Record: `v=DMARC1; p=none; rua=mailto:dmarc@acme-shop.example`
 
-Collect reports; nothing is blocked yet. In the aggregate reports since the last change: every source you recognize passes DKIM or SPF *aligned* with the From domain; every source failing DMARC is either fixed or confirmed as not yours. Wait at least one full reporting interval (ri= defaults to 86400 seconds, RFC 7489 §6.3) after each change.
+Collect reports; with p=none the domain owner "requests no specific action be taken regarding delivery of messages" (RFC 7489 §6.3). In the aggregate reports since the last change: every source you recognize passes DKIM or SPF *aligned* with the From domain; every source failing DMARC is either fixed or confirmed as not yours. Wait at least one full reporting interval (ri= defaults to 86400 seconds, RFC 7489 §6.3) after each change.
 
 ## 3. Quarantine a sample (current step)
 

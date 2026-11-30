@@ -1,11 +1,11 @@
 diff --git a/src/mailaudit/spf.py b/src/mailaudit/spf.py
-index a8ed6f1..d8679a4 100644
+index 8af48b8..0a085ae 100644
 --- a/src/mailaudit/spf.py
 +++ b/src/mailaudit/spf.py
-@@ -212,7 +212,7 @@ def check_spf(domain: str, resolver: Resolver) -> SpfResult:
-                       recs[0], "RFC 7208 §8.5",
-                       "Not an error by itself. Move to -all once every sender is listed; "
-                       "under DMARC enforcement, ~all is a common choice."))
+@@ -258,7 +258,7 @@ def check_spf(domain: str, resolver: Resolver) -> SpfResult:
+                       "Not an error by itself. Move to -all once every sender is listed, "
+                       "knowing that RFC 7489 §10.1 warns -all can cause rejection before any "
+                       "DMARC processing takes place."))
 -    if res.lookups > LOOKUP_LIMIT:
 +    if res.lookups > LOOKUP_LIMIT + 1:
          w.add(Finding("SPF-LOOKUP-LIMIT", "critical",

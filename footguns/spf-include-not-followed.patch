@@ -1,8 +1,8 @@
 diff --git a/src/mailaudit/spf.py b/src/mailaudit/spf.py
-index a8ed6f1..e899b10 100644
+index 8af48b8..c99ebf1 100644
 --- a/src/mailaudit/spf.py
 +++ b/src/mailaudit/spf.py
-@@ -142,8 +142,7 @@ class _Walk:
+@@ -180,8 +180,7 @@ class _Walk:
                  continue
              if mech == "include":
                  sub = self.fetch(target, "include")

@@ -1,8 +1,8 @@
 diff --git a/src/mailaudit/dmarc.py b/src/mailaudit/dmarc.py
-index 804132c..a07aa34 100644
+index e8ed598..297dc4b 100644
 --- a/src/mailaudit/dmarc.py
 +++ b/src/mailaudit/dmarc.py
-@@ -148,7 +148,7 @@ def check_dmarc(domain: str, resolver: Resolver) -> DmarcResult:
+@@ -174,7 +174,7 @@ def check_dmarc(domain: str, resolver: Resolver) -> DmarcResult:
              add(Finding("DMARC-INVALID", "high", "Reporting URI is not a mailto: URI",
                          uri.strip(), "RFC 7489 §6.2", "Use mailto:addr@domain.", subject=uri.strip()))
              continue

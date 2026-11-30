@@ -1,5 +1,5 @@
 diff --git a/src/mailaudit/headers.py b/src/mailaudit/headers.py
-index 6bb9e4a..9a2ba0e 100644
+index 53c25e9..a092aeb 100644
 --- a/src/mailaudit/headers.py
 +++ b/src/mailaudit/headers.py
 @@ -177,7 +177,7 @@ def analyze(raw: str, authserv_id: str | None = None, adkim: str = "r", aspf: st

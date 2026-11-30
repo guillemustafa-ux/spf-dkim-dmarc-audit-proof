@@ -1,10 +1,10 @@
 diff --git a/src/mailaudit/dmarc.py b/src/mailaudit/dmarc.py
-index 804132c..0c71927 100644
+index e8ed598..aa5e3b3 100644
 --- a/src/mailaudit/dmarc.py
 +++ b/src/mailaudit/dmarc.py
-@@ -67,7 +67,7 @@ def check_dmarc(domain: str, resolver: Resolver) -> DmarcResult:
-         name, recs, raw = _discover(org, resolver)
-         raw = sub_raw + raw
+@@ -90,7 +90,7 @@ def check_dmarc(domain: str, resolver: Resolver) -> DmarcResult:
+         add(_dns_error(exc.name, exc.detail))
+         return res
      discarded = [t for t in raw if "dmarc1" in t.lower() and not is_dmarc(t)]
 -    if len(recs) > 1:
 +    if len(recs) > 99:

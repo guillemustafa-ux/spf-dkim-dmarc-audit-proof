@@ -1,11 +1,11 @@
 diff --git a/src/mailaudit/spf.py b/src/mailaudit/spf.py
-index a8ed6f1..a2855c4 100644
+index 8af48b8..7937822 100644
 --- a/src/mailaudit/spf.py
 +++ b/src/mailaudit/spf.py
-@@ -157,7 +157,7 @@ class _Walk:
+@@ -195,7 +195,7 @@ class _Walk:
                  ans = self.r.query(target, "MX")
                  self.void(ans)
-                 hosts = [h.split()[-1] for h in ans.records] if ans.status == "ok" else []
+                 hosts = [h.split()[-1] for h in ans.records if h.split()] if ans.status == "ok" else []
 -                if len(hosts) > MX_LIMIT:
 +                if False:
                      self.add(Finding(

@@ -114,9 +114,9 @@ fail. The mapping is the observed one; tests are not edited to fit it.
 | `spf-limit-off-by-one` | 11 lookups pass | c2, c3, planted `spf-lookup-limit`, m0, e1 |
 | `spf-void-not-counted` | void lookups ignored | c8, c9, planted `spf-void-limit`, m0, e1 |
 | `spf-mx-hosts-not-capped` | 11 MX hosts accepted | c7, planted `spf-mx-limit`, m0 |
-| `dmarc-external-rua-trusted` | reports to another domain accepted without its consent | planted `dmarc-ext-unauth`, m0 |
+| `dmarc-external-rua-trusted` | reports to another domain accepted without its consent | planted `dmarc-ext-unauth`, x3, m0 |
 | `dmarc-multiple-takes-first` | two DMARC records read as one | planted `dmarc-multiple`, d3, m0 |
-| `dkim-1024-not-flagged` | 1024-bit keys pass silently | planted `dkim-1024`, t1, t3, m0, e1 |
+| `dkim-1024-not-flagged` | 1024-bit keys pass silently | planted `dkim-1024`, t1, t3, a2, m0, e1 |
 | `headers-trust-every-ar` | a forged Authentication-Results counts | h3 |
 | `rua-no-size-cap` | compressed reports decompressed without the 50 MB cap | r4 (gz, zip) |
 

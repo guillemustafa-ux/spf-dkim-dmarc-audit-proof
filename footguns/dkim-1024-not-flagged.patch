@@ -1,13 +1,13 @@
 diff --git a/src/mailaudit/dkim.py b/src/mailaudit/dkim.py
-index aed1672..07da17e 100644
+index c92d763..3f73888 100644
 --- a/src/mailaudit/dkim.py
 +++ b/src/mailaudit/dkim.py
-@@ -117,7 +117,7 @@ def check_selector(domain: str, selector: str, resolver: Resolver) -> DkimResult
+@@ -128,7 +128,7 @@ def check_selector(domain: str, selector: str, resolver: Resolver) -> DkimResult
          add("DKIM-WEAK-KEY", "critical", f"{res.bits}-bit RSA key: signatures are not valid",
              f"{name}: {res.bits} bits", "RFC 8301 §3.2",
              f"Rotate to a {RECOMMENDED_BITS}-bit key on a new selector, then retire this one.")
--    elif res.bits == MIN_BITS:
+-    elif res.bits < RECOMMENDED_BITS:
 +    elif False:
-         add("DKIM-1024", "medium", "1024-bit RSA key: allowed, below the recommended 2048",
+         add("DKIM-1024", "medium", f"{res.bits}-bit RSA key: allowed, below the recommended 2048",
              f"{name}: {res.bits} bits", "RFC 8301 §3.2",
              f"Rotate to a {RECOMMENDED_BITS}-bit key on a new selector when the sender supports it.")

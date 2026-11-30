@@ -39,7 +39,8 @@
     "description": "rua/ruf addresses in another domain are accepted without its authorization record.",
     "expectedFailures": [
       "test_m_planted[dmarc-ext-unauth]",
-      "test_m0_"
+      "test_m0_",
+      "test_x3_"
     ]
   },
   "dmarc-multiple-takes-first": {
@@ -57,7 +58,8 @@
       "test_m_planted[dkim-1024]",
       "test_m0_",
       "test_t1_",
-      "test_t3_"
+      "test_t3_",
+      "test_a2_"
     ]
   },
   "headers-trust-every-ar": {

@@ -1,10 +1,10 @@
 diff --git a/src/mailaudit/dmarc.py b/src/mailaudit/dmarc.py
-index 519e70c..062d7ac 100644
+index 804132c..0c71927 100644
 --- a/src/mailaudit/dmarc.py
 +++ b/src/mailaudit/dmarc.py
-@@ -64,7 +64,7 @@ def check_dmarc(domain: str, resolver: Resolver) -> DmarcResult:
-     if not recs and not raw and org != domain:
-         name, recs, raw = _discover(org, resolver)  # §6.6.3: fall back to the org domain
+@@ -67,7 +67,7 @@ def check_dmarc(domain: str, resolver: Resolver) -> DmarcResult:
+         name, recs, raw = _discover(org, resolver)
+         raw = sub_raw + raw
      discarded = [t for t in raw if "dmarc1" in t.lower() and not is_dmarc(t)]
 -    if len(recs) > 1:
 +    if len(recs) > 99:

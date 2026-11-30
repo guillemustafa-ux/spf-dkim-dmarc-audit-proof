@@ -46,7 +46,8 @@
     "description": "Two DMARC records are read as one instead of as no policy.",
     "expectedFailures": [
       "test_m_planted[dmarc-multiple]",
-      "test_m0_"
+      "test_m0_",
+      "test_d3_"
     ]
   },
   "dkim-1024-not-flagged": {

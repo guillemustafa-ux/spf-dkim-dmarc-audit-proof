@@ -1,0 +1,11 @@
+.venv/
+__pycache__/
+*.egg-info/
+.pytest_cache/
+build/
+dist/
+.env
+.env.*
+# Reports written by local runs; the committed samples live in examples/.
+/REPORT.md
+/run-*.json

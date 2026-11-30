@@ -26,7 +26,7 @@ Date: 2026-11-30 · DKIM selectors checked: s1, s2 · Source: DNS, read-only
 
 - **Evidence:** `v=DMARC1; p=quarantine; pct=25; rua=mailto:dmarc@acme-shop.example`
 - **Reference:** RFC 7489 §6.3, §6.6.4
-- **Fix:** Raise pct to 100 when the reports allow; the rest gets the next lower policy.
+- **Fix:** Raise pct to 100 when the reports allow. Mail not selected by pct gets normal local classification under p=quarantine, and is treated as quarantine under p=reject.
 
 ### 2. [low] DMARC-P-QUARANTINE: p=quarantine: one step short of reject
 

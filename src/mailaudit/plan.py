@@ -63,7 +63,8 @@ def build_plan(run: Run, rua_summary=None) -> Plan:
         Stage("Monitor", f"v=DMARC1; p=none; rua={rua_addr}",
               "Collect reports; nothing is blocked yet. " + RUA_CHECK),
         Stage("Quarantine a sample", f"v=DMARC1; p=quarantine; pct=25; rua={rua_addr}",
-              "25% of failing mail is quarantined; the rest is treated as p=none (RFC 7489 §6.6.4). "
+              "The policy applies to 25% of failing mail; the rest gets the receiver's normal "
+              "classification (RFC 7489 §6.6.4). "
               + RUA_CHECK),
         Stage("Quarantine all", f"v=DMARC1; p=quarantine; rua={rua_addr}",
               "All failing mail is quarantined. " + RUA_CHECK),

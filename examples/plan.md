@@ -16,7 +16,7 @@ Collect reports; nothing is blocked yet. In the aggregate reports since the last
 
 Record: `v=DMARC1; p=quarantine; pct=25; rua=mailto:dmarc@acme-shop.example`
 
-25% of failing mail is quarantined; the rest is treated as p=none (RFC 7489 §6.6.4). In the aggregate reports since the last change: every source you recognize passes DKIM or SPF *aligned* with the From domain; every source failing DMARC is either fixed or confirmed as not yours. Wait at least one full reporting interval (ri= defaults to 86400 seconds, RFC 7489 §6.3) after each change.
+The policy applies to 25% of failing mail; the rest gets the receiver's normal classification (RFC 7489 §6.6.4). In the aggregate reports since the last change: every source you recognize passes DKIM or SPF *aligned* with the From domain; every source failing DMARC is either fixed or confirmed as not yours. Wait at least one full reporting interval (ri= defaults to 86400 seconds, RFC 7489 §6.3) after each change.
 
 ## 4. Quarantine all (next)
 

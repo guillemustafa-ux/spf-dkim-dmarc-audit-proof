@@ -4,7 +4,7 @@
   "findings": [
     {
       "evidence": "v=DMARC1; p=quarantine; pct=25; rua=mailto:dmarc@acme-shop.example",
-      "fix": "Raise pct to 100 when the reports allow; the rest gets the next lower policy.",
+      "fix": "Raise pct to 100 when the reports allow. Mail not selected by pct gets normal local classification under p=quarantine, and is treated as quarantine under p=reject.",
       "id": "DMARC-PCT",
       "ref": "RFC 7489 \u00a76.3, \u00a76.6.4",
       "severity": "medium",

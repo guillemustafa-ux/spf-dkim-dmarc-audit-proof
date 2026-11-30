@@ -61,8 +61,11 @@ def check_dmarc(domain: str, resolver: Resolver) -> DmarcResult:
     add = res.findings.append
     name, recs, raw = _discover(domain, resolver)
     org = organizational_domain(domain)
-    if not recs and not raw and org != domain:
-        name, recs, raw = _discover(org, resolver)  # §6.6.3: fall back to the org domain
+    if not recs and org != domain:
+        # §6.6.3 steps 2-3: discard non-DMARC records, then fall back to the org domain.
+        sub_raw = raw
+        name, recs, raw = _discover(org, resolver)
+        raw = sub_raw + raw
     discarded = [t for t in raw if "dmarc1" in t.lower() and not is_dmarc(t)]
     if len(recs) > 1:
         add(Finding("DMARC-MULTIPLE", "high", "More than one DMARC record: no policy is applied",
@@ -113,7 +116,9 @@ def check_dmarc(domain: str, resolver: Resolver) -> DmarcResult:
             add(Finding("DMARC-PCT", "medium",
                         f"pct={pct}: the policy applies to {pct}% of failing mail",
                         recs[0], "RFC 7489 §6.3, §6.6.4",
-                        "Raise pct to 100 when the reports allow; the rest gets the next lower policy."))
+                        "Raise pct to 100 when the reports allow. Mail not selected by pct gets "
+                        "normal local classification under p=quarantine, and is treated as "
+                        "quarantine under p=reject."))
 
     sp = seen.get("sp")
     if sp is not None and p in POLICIES:
@@ -134,7 +139,7 @@ def check_dmarc(domain: str, resolver: Resolver) -> DmarcResult:
                     f"Add rua=mailto:<reports@{policy_domain}>."))
     if ruf:
         add(Finding("DMARC-RUF", "info", "ruf= requests failure reports",
-                    recs[0], "RFC 7489 §7.3, §9.5",
+                    recs[0], "RFC 7489 §7.3, §9",
                     "Many receivers do not send them; they can carry message content. Keep only "
                     "if you need them and can protect them."))
     for uri in rua + ruf:

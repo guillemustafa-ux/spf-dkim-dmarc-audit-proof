@@ -32,7 +32,7 @@ Date: 2026-11-16 · DKIM selectors checked: s1, s2 · Source: DNS, read-only
 
 - **Evidence:** `include:retired-esp.example -> no v=spf1 TXT record`
 - **Reference:** RFC 7208 §5.2, §6.1
-- **Fix:** Remove include:retired-esp.example or replace it with the sender's current SPF include.
+- **Fix:** Remove include:retired-esp.example or point it at the sender's current SPF record.
 
 ### 3. [high] DKIM-MISSING (s2): No DKIM key at selector s2
 

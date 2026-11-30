@@ -22,10 +22,10 @@ The policy applies to 25% of failing mail; the rest gets the receiver's normal c
 
 Record: `v=DMARC1; p=quarantine; rua=mailto:dmarc@acme-shop.example`
 
-All failing mail is quarantined. In the aggregate reports since the last change: every source you recognize passes DKIM or SPF *aligned* with the From domain; every source failing DMARC is either fixed or confirmed as not yours. Wait at least one full reporting interval (ri= defaults to 86400 seconds, RFC 7489 §6.3) after each change.
+The policy asks receivers to quarantine all mail that fails DMARC (RFC 7489 §6.6.4); final disposition is the receiver's local policy (§6.7). In the aggregate reports since the last change: every source you recognize passes DKIM or SPF *aligned* with the From domain; every source failing DMARC is either fixed or confirmed as not yours. Wait at least one full reporting interval (ri= defaults to 86400 seconds, RFC 7489 §6.3) after each change.
 
 ## 5. Reject (next)
 
 Record: `v=DMARC1; p=reject; rua=mailto:dmarc@acme-shop.example`
 
-Failing mail is rejected. Keep reading the reports: a new sender added later without DKIM fails from day one.
+The policy asks receivers to reject mail that fails DMARC (RFC 7489 §6.6.4; §6.7). Keep reading the reports: a sender added later without aligned DKIM or aligned SPF fails DMARC from its first message.

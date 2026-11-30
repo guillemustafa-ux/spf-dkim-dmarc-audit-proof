@@ -194,7 +194,9 @@ def analyze(raw: str, authserv_id: str | None = None, adkim: str = "r", aspf: st
         spf_source = "authentication-results"
         mailfrom, helo = spf_ar.get("smtp.mailfrom"), spf_ar.get("smtp.helo")
     else:
-        rspf = msg.get_all("Received-SPF") or []
+        # Received-SPF has no authserv-id, so a sender can forge it: only used when the
+        # caller did not ask to trust one receiver.
+        rspf = (msg.get_all("Received-SPF") or []) if assumed or wanted is None else []
         mailfrom = helo = None
         if rspf:
             value = _strip_comments(str(rspf[0]))
@@ -202,7 +204,10 @@ def analyze(raw: str, authserv_id: str | None = None, adkim: str = "r", aspf: st
             spf_source = "received-spf"
             kv = {k.lower(): _unquote(v) for k, v in re.findall(r'([\w-]+)=("[^"]*"|[^;\s]+)', value)}
             mailfrom, helo = kv.get("envelope-from"), kv.get("helo")
-            notes.append("SPF taken from the topmost Received-SPF header: no trusted Authentication-Results carried an spf result.")
+            notes.append("SPF taken from the topmost Received-SPF header: no trusted "
+                         "Authentication-Results carried an spf result. Received-SPF has no "
+                         "authserv-id, so it can be forged by the sender; pass --authserv-id to "
+                         "ignore it.")
     if spf_source:
         spf_domain = _domain_of(mailfrom)
         spf_identity = "mailfrom"

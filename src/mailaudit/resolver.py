@@ -39,6 +39,7 @@ class FakeResolver:
 
     zone: dict[str, dict[str, list[str]]]
     queries: list[tuple[str, str]] = field(default_factory=list)
+    failing: frozenset[str] = frozenset()  # names that answer with a DNS error (timeout)
 
     @classmethod
     def from_file(cls, path: str | Path) -> "FakeResolver":
@@ -47,6 +48,8 @@ class FakeResolver:
     def query(self, name: str, rtype: str) -> Answer:
         name = name.rstrip(".").lower()
         self.queries.append((name, rtype))
+        if name in self.failing:
+            return Answer(ERROR, ("LifetimeTimeout",))
         node = self.zone.get(name)
         if node is None:
             # A name exists if it has records or if a longer name sits below it.

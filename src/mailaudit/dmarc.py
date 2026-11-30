@@ -5,7 +5,7 @@ from dataclasses import dataclass, field
 
 from .findings import Finding
 from .orgdomain import normalize, organizational_domain
-from .resolver import Resolver
+from .resolver import ERROR, Resolver
 
 POLICIES = ("none", "quarantine", "reject")
 _RANK = {p: i for i, p in enumerate(POLICIES)}
@@ -25,7 +25,7 @@ def parse_tags(record: str) -> list[tuple[str, str]]:
 def is_dmarc(record: str) -> bool:
     """A DMARC record starts with the v=DMARC1 tag (§6.4, §6.6.3)."""
     tags = parse_tags(record)
-    return bool(tags) and tags[0] == ("v", "DMARC1")
+    return bool(tags) and tags[0][0].lower() == "v" and tags[0][1] == "DMARC1"
 
 
 def uri_domain(uri: str) -> str | None:
@@ -48,24 +48,47 @@ class DmarcResult:
                 "dmarc_policy": self.tags.get("p"), "dmarc_pct": self.tags.get("pct", "100")}
 
 
+class _DnsError(Exception):
+    def __init__(self, name: str, detail: str) -> None:
+        super().__init__(name)
+        self.name, self.detail = name, detail
+
+
 def _discover(domain: str, resolver: Resolver) -> tuple[str, list[str], list[str]]:
     name = f"_dmarc.{domain}"
     ans = resolver.query(name, "TXT")
+    if ans.status == ERROR:
+        raise _DnsError(name, ", ".join(ans.records))
     txt = list(ans.records) if ans.status == "ok" else []
     return name, [t for t in txt if is_dmarc(t)], txt
+
+
+def _dns_error(name: str, detail: str, subject: str = "") -> Finding:
+    return Finding("DMARC-DNS-ERROR", "medium", "DNS error: the record could not be read",
+                   f"{name}: {detail}", "RFC 7489 §6.6.3",
+                   "Re-run; a timeout is not the same as a missing record. If it persists, check "
+                   "the zone's name servers.", subject=subject)
 
 
 def check_dmarc(domain: str, resolver: Resolver) -> DmarcResult:
     domain = normalize(domain)
     res = DmarcResult()
-    add = res.findings.append
-    name, recs, raw = _discover(domain, resolver)
+
+    def add(finding: Finding) -> None:
+        if finding.key not in {f.key for f in res.findings}:
+            res.findings.append(finding)
+
     org = organizational_domain(domain)
-    if not recs and org != domain:
-        # §6.6.3 steps 2-3: discard non-DMARC records, then fall back to the org domain.
-        sub_raw = raw
-        name, recs, raw = _discover(org, resolver)
-        raw = sub_raw + raw
+    try:
+        name, recs, raw = _discover(domain, resolver)
+        if not recs and org != domain:
+            # §6.6.3 steps 2-3: discard non-DMARC records, then fall back to the org domain.
+            sub_raw = raw
+            name, recs, raw = _discover(org, resolver)
+            raw = sub_raw + raw
+    except _DnsError as exc:
+        add(_dns_error(exc.name, exc.detail))
+        return res
     discarded = [t for t in raw if "dmarc1" in t.lower() and not is_dmarc(t)]
     if len(recs) > 1:
         add(Finding("DMARC-MULTIPLE", "high", "More than one DMARC record: no policy is applied",
@@ -87,7 +110,8 @@ def check_dmarc(domain: str, resolver: Resolver) -> DmarcResult:
     tags = parse_tags(recs[0])
     seen: dict[str, str] = {}
     for k, v in tags:
-        seen.setdefault(k, v)
+        k = k.lower()  # §6.4: tag names and keyword values are ABNF literals (case-insensitive)
+        seen.setdefault(k, v.lower() if k in ("p", "sp", "adkim", "aspf") else v)
     res.tags = seen
     policy_domain = name[len("_dmarc."):]
 
@@ -108,7 +132,7 @@ def check_dmarc(domain: str, resolver: Resolver) -> DmarcResult:
 
     pct = seen.get("pct")
     if pct is not None:
-        if not pct.isdigit() or int(pct) > 100:
+        if not (pct.isascii() and pct.isdigit()) or int(pct) > 100:
             add(Finding("DMARC-INVALID", "high", "pct= is not an integer from 0 to 100",
                         recs[0], "RFC 7489 §6.3", "Use pct=<0-100> or remove it (default 100).",
                         subject="pct"))
@@ -141,8 +165,9 @@ def check_dmarc(domain: str, resolver: Resolver) -> DmarcResult:
     if ruf:
         add(Finding("DMARC-RUF", "info", "ruf= requests failure reports",
                     recs[0], "RFC 7489 §7.3, §9",
-                    "Many receivers do not send them; they can carry message content. Keep only "
-                    "if you need them and can protect them."))
+                    "Receivers send them only if willing to (RFC 7489 §7.3), and individual "
+                    "reports can contain message content (§9.1). Keep only if you need them and "
+                    "can protect them."))
     for uri in rua + ruf:
         dest = uri_domain(uri)
         if dest is None:
@@ -153,6 +178,9 @@ def check_dmarc(domain: str, resolver: Resolver) -> DmarcResult:
             continue
         auth = f"{policy_domain}._report._dmarc.{dest}"
         a = resolver.query(auth, "TXT")
+        if a.status == ERROR:
+            add(_dns_error(auth, ", ".join(a.records), subject=dest))
+            continue
         if not (a.status == "ok" and any(is_dmarc(t) for t in a.records)):
             add(Finding("DMARC-EXT-UNAUTH", "medium",
                         f"Reports to {dest} are not authorized by that domain",

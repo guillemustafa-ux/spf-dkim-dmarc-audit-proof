@@ -35,21 +35,22 @@ class Plan:
     blocking: list[str] = field(default_factory=list)
     hold: bool = False
     hold_lines: list[str] = field(default_factory=list)
+    missing_rua: bool = False
 
 
 def _position(run: Run, blocking: list[str]) -> int:
-    """Index of the current stage: the one the domain is in, or the first one to do."""
+    """Index of the current stage: the one the domain is in, or the first one to do.
+
+    Taken from the published policy only, so the plan never points back to a weaker record.
+    """
     o = run.observations
-    if blocking:
-        return 0
     p = o.get("dmarc_policy")
-    rua = "rua=" in (o.get("dmarc_record") or "")
     pct = str(o.get("dmarc_pct") or "100")
-    if p not in ("quarantine", "reject") or not rua:
-        return 1
+    if p == "reject":
+        return 4
     if p == "quarantine":
         return 2 if pct != "100" else 3
-    return 4
+    return 0 if blocking else 1
 
 
 def build_plan(run: Run, rua_summary=None) -> Plan:
@@ -67,15 +68,19 @@ def build_plan(run: Run, rua_summary=None) -> Plan:
               "classification (RFC 7489 §6.6.4). "
               + RUA_CHECK),
         Stage("Quarantine all", f"v=DMARC1; p=quarantine; rua={rua_addr}",
-              "All failing mail is quarantined. " + RUA_CHECK),
+              "The policy asks receivers to quarantine all mail that fails DMARC (RFC 7489 "
+              "§6.6.4); final disposition is the receiver's local policy (§6.7). " + RUA_CHECK),
         Stage("Reject", f"v=DMARC1; p=reject; rua={rua_addr}",
-              "Failing mail is rejected. Keep reading the reports: a new sender added later "
-              "without DKIM fails from day one."),
+              "The policy asks receivers to reject mail that fails DMARC (RFC 7489 §6.6.4; "
+              "§6.7). Keep reading the reports: a sender added later without aligned DKIM or "
+              "aligned SPF fails DMARC from its first message."),
     ]
     pos = _position(run, blocking)
     for i, s in enumerate(stages):
         s.status = "done" if i < pos else ("current" if i == pos else "next")
     plan = Plan(d, stages, blocking)
+    plan.missing_rua = bool(run.observations.get("dmarc_record")) and \
+        "rua=" not in run.observations["dmarc_record"].lower()
     if rua_summary is not None and rua_summary.failing:
         plan.hold = True
         failing = sum(r.failing for r in rua_summary.failing)
@@ -89,7 +94,11 @@ def build_plan(run: Run, rua_summary=None) -> Plan:
 def render_plan(plan: Plan) -> str:
     lines = [f"# Staged plan to p=reject: {plan.domain}", ""]
     if plan.blocking:
-        lines += ["Blockers to fix first (from the audit): " + ", ".join(plan.blocking), ""]
+        lines += ["Blockers to fix before tightening the policy (from the audit): "
+                  + ", ".join(plan.blocking), ""]
+    if plan.missing_rua:
+        lines += ["Add rua= to the current record first: without aggregate reports there is "
+                  "nothing to check before the next step. Keep the current p= while you do.", ""]
     if plan.hold:
         lines += ["**Hold: do not tighten the policy yet.** Sources failing DMARC in the reports:", ""]
         lines += [f"- {h}" for h in plan.hold_lines] + [""]

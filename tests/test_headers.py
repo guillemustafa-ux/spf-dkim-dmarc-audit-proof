@@ -113,13 +113,17 @@ def test_h7_signature_without_receiver_result_is_not_evaluated():
     assert any("not verified cryptographically" in n for n in v.notes)
 
 
-def test_h8_received_spf_is_the_fallback_when_no_trusted_result_has_spf():
-    v = analyze(load("received-spf-only.eml"), authserv_id=TRUSTED)
+def test_h8_received_spf_is_a_fallback_only_without_an_authserv_id():
+    # Changed after the 2026-11-30 refutation: Received-SPF carries no authserv-id,
+    # so it is ignored when the caller asks to trust one receiver.
+    v = analyze(load("received-spf-only.eml"))
     assert v.spf_source == "received-spf"
     assert v.spf_result == "pass"
     assert v.spf_domain == "acme.example"
     assert v.spf_aligned is True
-    assert v.dmarc == "pass"
+    assert any("can be forged" in n for n in v.notes)
+    v = analyze(load("received-spf-only.eml"), authserv_id=TRUSTED)
+    assert v.spf_source is None
 
 
 def test_h9_markdown_states_authentication_is_one_input_to_filtering():

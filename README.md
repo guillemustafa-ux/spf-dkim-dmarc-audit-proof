@@ -2,8 +2,9 @@
 
 A command-line audit of a domain's SPF, DKIM and DMARC records that writes a report
 with findings ranked by severity and a fix for each, compares two runs of the same
-domain (before/after), and prints a staged plan from `p=none` to `p=reject`. It reads
-DNS only. Every rule cites the RFC sentence it rests on ([docs/sources.md](docs/sources.md)).
+domain (before/after), and prints a staged plan from `p=none` to `p=reject`. The audit
+reads DNS only. Every finding names its RFC section; the rules that rest on a specific RFC
+sentence are quoted in [docs/sources.md](docs/sources.md).
 
 | What SPF/DKIM/DMARC audit jobs ask for (paraphrased) | Where it is covered |
 |---|---|
@@ -37,7 +38,7 @@ DNS only. Every rule cites the RFC sentence it rests on ([docs/sources.md](docs/
 ```bash
 python -m venv .venv && . .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install -e ".[test]"
-python -m pytest -q                                   # 80 tests
+python -m pytest -q                                   # 94 tests
 
 # Offline, against the sample zone (exit 1: critical or high findings present)
 mailaudit audit acme-shop.example -s s1 -s s2 --zone-file examples/zones/before.json --json before.json
@@ -46,7 +47,7 @@ mailaudit compare before.json after.json             # one-page before/after
 mailaudit plan after.json                            # staged plan to p=reject
 
 # Live DNS, read-only (DKIM selectors are not discoverable from DNS: name them)
-mailaudit audit yourdomain.com -s selector1 -s google --md REPORT.md
+mailaudit audit yourdomain.com -s s1 -s s2 --md REPORT.md
 
 # One received message: why it passed or failed DMARC
 mailaudit headers message.eml --authserv-id mx.yourprovider.example
@@ -65,22 +66,27 @@ python scripts/build_examples.py                     # regenerate examples/ (tes
 
 | Area | Findings (ID, severity) | Rule |
 |---|---|---|
-| SPF | `SPF-MISSING` high, `SPF-MULTIPLE` critical, `SPF-PASS-ALL` critical (also an included record ending in `+all`), `SPF-NEUTRAL-ALL` high, `SPF-SOFTFAIL-ALL` low, `SPF-NO-ALL` medium, `SPF-LOOKUP-LIMIT` critical, `SPF-MX-LIMIT` critical, `SPF-VOID-LIMIT` high, `SPF-TARGET-NONE` critical, `SPF-PTR` medium, `SPF-SYNTAX` critical | RFC 7208 |
-| DMARC | `DMARC-MISSING` high, `DMARC-MULTIPLE` high, `DMARC-INVALID` high, `DMARC-P-NONE` medium, `DMARC-P-QUARANTINE` low, `DMARC-PCT` medium, `DMARC-NO-RUA` medium, `DMARC-EXT-UNAUTH` medium, `DMARC-RUF` info, `DMARC-STRICT` info, `DMARC-SP-WEAKER` medium | RFC 7489 |
-| DKIM, per selector | `DKIM-MISSING` high, `DKIM-REVOKED` medium, `DKIM-WEAK-KEY` critical (under 1024 bits), `DKIM-1024` medium, `DKIM-MALFORMED` high | RFC 6376, RFC 8301 |
-| Optional extras | `MTASTS-MISSING` info, `MTASTS-SYNTAX` low, `TLSRPT-MISSING` info, `TLSRPT-SYNTAX` low (DNS record only) | RFC 8461, RFC 8460 |
+| SPF | `SPF-MISSING` high, `SPF-MULTIPLE` critical, `SPF-PASS-ALL` critical (also an included record ending in `+all`), `SPF-NEUTRAL-ALL` high, `SPF-SOFTFAIL-ALL` low, `SPF-NO-ALL` medium, `SPF-LOOKUP-LIMIT` critical, `SPF-MX-LIMIT` critical, `SPF-VOID-LIMIT` high, `SPF-TARGET-NONE` critical, `SPF-PTR` medium, `SPF-SYNTAX` critical (unknown mechanism, invalid ip4/ip6 address or prefix, include/exists without a domain, invalid modifier name, redirect or exp twice), `SPF-AFTER-ALL` info, `SPF-MACRO` info, `SPF-DNS-ERROR` medium | RFC 7208 |
+| DMARC | `DMARC-MISSING` high, `DMARC-MULTIPLE` high, `DMARC-INVALID` high, `DMARC-P-NONE` medium, `DMARC-P-QUARANTINE` low, `DMARC-PCT` medium, `DMARC-NO-RUA` medium, `DMARC-EXT-UNAUTH` medium, `DMARC-RUF` info, `DMARC-STRICT` info, `DMARC-SP-WEAKER` medium, `DMARC-DNS-ERROR` medium | RFC 7489 |
+| DKIM, per selector | `DKIM-MISSING` high, `DKIM-REVOKED` medium, `DKIM-WEAK-KEY` critical (under 1024 bits), `DKIM-1024` medium (1024 to 2047 bits), `DKIM-MALFORMED` high, `DKIM-MULTIPLE` medium, `DKIM-DNS-ERROR` medium | RFC 6376, RFC 8301 |
+| Optional extras | `MTASTS-MISSING` info, `MTASTS-SYNTAX` low, `TLSRPT-MISSING` info, `TLSRPT-SYNTAX` low, `MTASTS-DNS-ERROR` info (DNS records only) | RFC 8461, RFC 8460 |
 
-`~all` is reported as low, not as an error: under DMARC enforcement it is a common choice.
-Strict alignment (`adkim=s`, `aspf=s`) is reported as info, with what it can break.
+A DNS error (a timeout, for example) is reported as a `*-DNS-ERROR` finding, never as a
+missing record. `~all` is reported as low, not as an error; RFC 7489 §10.1 notes that `-all`
+can cause rejection before any DMARC processing takes place. Strict alignment (`adkim=s`,
+`aspf=s`) is reported as info, with what it can break. A test (x10) fails if the code can
+emit a finding ID that this table does not list.
 
 ### How the SPF count works
 
-The record is walked the way an evaluator would walk it for a sender that matches no term,
-which is the worst case: every `include`, `a`, `mx`, `ptr`, `exists` and `redirect` is
-counted, through every nested include (RFC 7208 §4.6.4). A real evaluation stops at the
-first matching term, so a record over the limit can still pass for senders listed early;
-it fails for the rest. Targets are resolved as for an IPv4 client. Macro targets
-(`%{...}`) are counted but not expanded. An `mx` term whose MX set has more than 10 hosts is
+The record's syntax is checked first (RFC 7208 §4.6). Then it is walked the way an
+evaluator would walk it for a sender that matches no term, which is the worst case: every
+`include`, `a`, `mx`, `ptr`, `exists` and `redirect` up to the first `all` is counted,
+through every nested include (§4.6.4); terms after the first `all` are never evaluated
+(§5.1) and are reported as info. A real evaluation stops at the first matching term, so a
+record over the limit can still pass for senders listed early; the rest get permerror.
+Targets are resolved as for an IPv4 client. Macro targets (`%{...}`), in mechanisms and in
+`redirect=`, are counted but not expanded. An `mx` term whose MX set has more than 10 hosts is
 reported as permerror; [docs/sources.md](docs/sources.md) quotes the sentence and states
 how it is read. Void lookups are counted per term.
 
@@ -92,6 +98,9 @@ From (relaxed or strict), and the DMARC verdict with the reason in plain English
 come from the receiver's `Authentication-Results` header; signatures are not re-verified.
 Pass `--authserv-id` to ignore headers added by other hosts; a header forged with the
 receiver's own id can only be removed by the receiving border MTA (RFC 8601 §5, §7.1).
+Without `--authserv-id`, when no trusted `Authentication-Results` carries an SPF result,
+the topmost `Received-SPF` header is used and the report says so: it has no authserv-id,
+so a sender can forge it. With `--authserv-id`, `Received-SPF` is ignored.
 
 ## The suite bites: footguns
 
@@ -133,8 +142,12 @@ fallback for bare RSA keys that the key loader already handles); it was removed.
   reporter wrote them.
 - **RFC 7489 is the DMARC reference.** Checks follow its text as quoted in
   [docs/sources.md](docs/sources.md).
-- **The planted set is finite.** The audit finds what it checks; the table above is the
-  whole list.
+- **The planted set is finite.** The audit finds what it checks; the "What it checks" table
+  lists every finding ID the code can emit (test x10 enforces it).
+- **SPF syntax is checked for the cases listed in the table**, not against the full ABNF:
+  macro syntax and `a`/`mx` prefix lengths are not validated.
+- **Non-mailto report URIs** (`rua=https:...`) are reported as `DMARC-INVALID` and not
+  checked further.
 
 ## Layout
 
@@ -144,7 +157,7 @@ tests/             planted.py (34 planted errors + 4 controls), test_*.py, fixtu
 footguns/          nine patches + manifest.json
 scripts/           footgun.py, build_examples.py
 examples/          sample zones, reports, before/after, plan, header and rua reports
-docs/sources.md    the RFC sentence behind every rule
+docs/sources.md    the RFC sentences the rules rest on
 ```
 
 ## License

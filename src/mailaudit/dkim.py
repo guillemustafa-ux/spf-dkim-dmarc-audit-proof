@@ -9,7 +9,7 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 
 from .findings import Finding
-from .resolver import Resolver
+from .resolver import ERROR, Resolver
 
 MIN_BITS = 1024        # RFC 8301 §3.2: below this, verifiers MUST NOT treat the signature as valid
 RECOMMENDED_BITS = 2048
@@ -63,6 +63,17 @@ def check_selector(domain: str, selector: str, resolver: Resolver) -> DkimResult
         res.findings.append(Finding(fid, sev, title, evidence, ref, fix, subject=selector))
 
     ans = resolver.query(name, "TXT")
+    if ans.status == ERROR:
+        add("DKIM-DNS-ERROR", "medium", f"DNS error reading selector {selector}",
+            f"{name}: {', '.join(ans.records)}", "RFC 6376 §6.1.2",
+            "Re-run; a timeout is not the same as a missing key.")
+        return res
+    if ans.status == "ok" and len(ans.records) > 1:
+        add("DKIM-MULTIPLE", "medium", f"{len(ans.records)} TXT records at one selector",
+            f"{name}: " + " | ".join(r[:60] for r in ans.records), "RFC 6376 §3.6.2.2, §6.1.2",
+            "Keep exactly one key record per selector: with several, the RFC calls the result "
+            "undefined and verifiers may pick any of them.")
+        return res
     if ans.status != "ok" or not ans.records:
         add("DKIM-MISSING", "high", f"No DKIM key at selector {selector}",
             f"{name}: {ans.status}", "RFC 6376 §3.6.2.2",
@@ -117,8 +128,8 @@ def check_selector(domain: str, selector: str, resolver: Resolver) -> DkimResult
         add("DKIM-WEAK-KEY", "critical", f"{res.bits}-bit RSA key: signatures are not valid",
             f"{name}: {res.bits} bits", "RFC 8301 §3.2",
             f"Rotate to a {RECOMMENDED_BITS}-bit key on a new selector, then retire this one.")
-    elif res.bits == MIN_BITS:
-        add("DKIM-1024", "medium", "1024-bit RSA key: allowed, below the recommended 2048",
+    elif res.bits < RECOMMENDED_BITS:
+        add("DKIM-1024", "medium", f"{res.bits}-bit RSA key: allowed, below the recommended 2048",
             f"{name}: {res.bits} bits", "RFC 8301 §3.2",
             f"Rotate to a {RECOMMENDED_BITS}-bit key on a new selector when the sender supports it.")
     return res

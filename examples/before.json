@@ -13,7 +13,7 @@
     },
     {
       "evidence": "include:retired-esp.example -> no v=spf1 TXT record",
-      "fix": "Remove include:retired-esp.example or replace it with the sender's current SPF include.",
+      "fix": "Remove include:retired-esp.example or point it at the sender's current SPF record.",
       "id": "SPF-TARGET-NONE",
       "ref": "RFC 7208 \u00a75.2, \u00a76.1",
       "severity": "critical",

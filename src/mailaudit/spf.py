@@ -8,6 +8,7 @@ Macro targets ("%{...}") are counted but cannot be expanded offline.
 """
 from __future__ import annotations
 
+import ipaddress
 import re
 from dataclasses import dataclass, field
 
@@ -21,6 +22,7 @@ MAX_DEPTH = 20
 
 _MECHANISMS = {"all", "include", "a", "mx", "ptr", "ip4", "ip6", "exists"}
 _TERM = re.compile(r"^([+\-~?]?)([a-z0-9]+)(?::([^/]*))?(/.*)?$", re.I)
+_MODIFIER_NAME = re.compile(r"^[A-Za-z][A-Za-z0-9\-_.]*$")  # RFC 7208 §12 "name"
 
 
 def spf_records(txt: tuple[str, ...]) -> list[str]:
@@ -78,8 +80,10 @@ class _Walk:
         if not recs:
             self.add(Finding(
                 "SPF-TARGET-NONE", "critical", f"{via} target has no SPF record (permerror)",
-                f"{via}:{domain} -> no v=spf1 TXT record", "RFC 7208 §5.2, §6.1",
-                f"Remove {via}:{domain} or replace it with the sender's current SPF include.",
+                f"{via}{':' if via == 'include' else '='}{domain} -> no v=spf1 TXT record",
+                "RFC 7208 §5.2, §6.1",
+                f"Remove {via}{':' if via == 'include' else '='}{domain} or point it at the "
+                "sender's current SPF record.",
                 subject=domain))
             return None
         if len(recs) > 1:
@@ -102,27 +106,61 @@ class _Walk:
         finally:
             self.path.pop()
 
+    def syntax(self, domain: str, term: str, why: str) -> None:
+        self.add(Finding("SPF-SYNTAX", "critical", f"Malformed SPF term: {why} (permerror)",
+                         f"{domain}: {term!r}", "RFC 7208 §4.6, §5, §6",
+                         "Fix or remove the term; any syntax error makes the whole record permerror.",
+                         subject=f"{domain} {term}"))
+
     def _walk(self, domain: str, record: str, depth: int) -> str | None:
         all_q: str | None = None
         redirect: str | None = None
+        modifiers: dict[str, int] = {}
+        mechanisms = []
+        # Pass 1: syntax of every term (§4.6: validated before any evaluation).
         for term in record.split()[1:]:
-            low = term.lower()
-            if "=" in low.split(":", 1)[0]:
+            if "=" in term.split(":", 1)[0]:
                 name, _, value = term.partition("=")
+                if not _MODIFIER_NAME.match(name):
+                    self.syntax(domain, term, "invalid modifier name")
+                    continue
+                modifiers[name.lower()] = modifiers.get(name.lower(), 0) + 1
                 if name.lower() == "redirect":
                     redirect = value
                 continue  # exp= and unknown modifiers are ignored (§6)
             m = _TERM.match(term)
             if not m or m.group(2).lower() not in _MECHANISMS:
-                self.add(Finding("SPF-SYNTAX", "critical", "Unknown or malformed SPF term (permerror)",
-                                 f"{domain}: {term!r}", "RFC 7208 §4.6.1, §5",
-                                 "Fix or remove the term.", subject=f"{domain} {term}"))
+                self.syntax(domain, term, "unknown mechanism")
                 continue
+            mech, arg, cidr = m.group(2).lower(), m.group(3), m.group(4) or ""
+            if mech in ("ip4", "ip6"):
+                try:
+                    net = (ipaddress.IPv4Network if mech == "ip4" else ipaddress.IPv6Network)
+                    net(f"{arg}{cidr}", strict=False)
+                except (ValueError, TypeError):
+                    self.syntax(domain, term, f"invalid {mech} address or prefix")
+                    continue
+            if mech in ("include", "exists") and not arg:
+                self.syntax(domain, term, f"{mech} needs a domain")
+                continue
+            mechanisms.append((term, m))
+        for name in ("redirect", "exp"):
+            if modifiers.get(name, 0) > 1:
+                self.syntax(domain, f"{name}=", f"{name} appears more than once")
+        if any(f.id == "SPF-SYNTAX" and f.subject.startswith(f"{domain} ") for f in self.res.findings):
+            return "syntax"
+        # Pass 2: evaluation order; nothing after the first "all" is tested (§5.1).
+        for i, (term, m) in enumerate(mechanisms):
             qual = m.group(1) or "+"
             mech = m.group(2).lower()
             target = (m.group(3) or domain).rstrip(".")
             if mech == "all":
                 all_q = qual
+                rest = [t for t, _ in mechanisms[i + 1:]]
+                if rest:
+                    self.add(Finding("SPF-AFTER-ALL", "info", "Terms after 'all' are never evaluated",
+                                     f"{domain}: " + " ".join(rest), "RFC 7208 §5.1",
+                                     "Move these terms before 'all' or remove them.", subject=domain))
                 if depth > 0 and qual == "+":
                     self.add(Finding(
                         "SPF-PASS-ALL", "critical",
@@ -130,7 +168,7 @@ class _Walk:
                         f"{domain}: {record}", "RFC 7208 §5.1, §5.2",
                         f"Replace the include of {domain}; it authorizes the whole internet.",
                         subject=domain))
-                continue
+                break
             if mech in ("ip4", "ip6"):
                 continue
             self.count(domain, term)
@@ -156,7 +194,7 @@ class _Walk:
             elif mech == "mx":
                 ans = self.r.query(target, "MX")
                 self.void(ans)
-                hosts = [h.split()[-1] for h in ans.records] if ans.status == "ok" else []
+                hosts = [h.split()[-1] for h in ans.records if h.split()] if ans.status == "ok" else []
                 if len(hosts) > MX_LIMIT:
                     self.add(Finding(
                         "SPF-MX-LIMIT", "critical", f"mx resolves to more than {MX_LIMIT} hosts (permerror)",
@@ -167,9 +205,16 @@ class _Walk:
                         self.r.query(h, "A")
         if all_q is None and redirect:
             self.count(domain, f"redirect={redirect}")
+            if "%" in redirect:
+                self.add(Finding("SPF-MACRO", "info", "Macro target not expanded offline",
+                                 f"{domain}: redirect={redirect}", "RFC 7208 §7",
+                                 "Review the macro by hand; its lookups are counted, not resolved.",
+                                 subject=f"{domain} redirect={redirect}"))
+                return "redirect"
             sub = self.fetch(redirect.rstrip("."), "redirect")
-            if sub is not None:
-                all_q = self.walk(redirect.rstrip("."), sub, depth + 1)
+            if sub is None:
+                return "redirect"  # the failure is already a finding (permerror, §6.1)
+            all_q = self.walk(redirect.rstrip("."), sub, depth + 1)
         return all_q
 
 
@@ -210,8 +255,9 @@ def check_spf(domain: str, resolver: Resolver) -> SpfResult:
     elif all_q == "~":
         w.add(Finding("SPF-SOFTFAIL-ALL", "low", "~all: unlisted senders soft-fail, not fail",
                       recs[0], "RFC 7208 §8.5",
-                      "Not an error by itself. Move to -all once every sender is listed; "
-                      "under DMARC enforcement, ~all is a common choice."))
+                      "Not an error by itself. Move to -all once every sender is listed, "
+                      "knowing that RFC 7489 §10.1 warns -all can cause rejection before any "
+                      "DMARC processing takes place."))
     if res.lookups > LOOKUP_LIMIT:
         w.add(Finding("SPF-LOOKUP-LIMIT", "critical",
                       f"{res.lookups} DNS-querying terms, limit is {LOOKUP_LIMIT} (permerror)",

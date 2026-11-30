@@ -1,6 +1,6 @@
 # Sources
 
-Every rule the tool applies, with the sentence it rests on, quoted from the RFC text
+The rules the tool applies that rest on a specific RFC sentence, with that sentence quoted from the RFC text
 at `https://www.rfc-editor.org/rfc/rfc<N>.txt` (read 2026-11-30). Quotes are literal;
 line breaks are joined.
 

@@ -1,0 +1,98 @@
+"""Staged path to p=reject: none -> quarantine with pct -> reject.
+
+The plan starts from the domain's current DMARC state. Before every step it
+says what to check in the aggregate (rua) reports; when reports are given, a
+step is put on hold while any source still fails DMARC.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+
+from .audit import Run
+
+_BLOCKING = {"SPF-MISSING", "SPF-MULTIPLE", "SPF-PASS-ALL", "SPF-LOOKUP-LIMIT", "SPF-MX-LIMIT",
+             "SPF-TARGET-NONE", "SPF-SYNTAX", "SPF-VOID-LIMIT", "DKIM-MISSING", "DKIM-WEAK-KEY",
+             "DKIM-MALFORMED"}
+
+RUA_CHECK = ("In the aggregate reports since the last change: every source you recognize passes "
+             "DKIM or SPF *aligned* with the From domain; every source failing DMARC is either "
+             "fixed or confirmed as not yours. Wait at least one full reporting interval "
+             "(ri= defaults to 86400 seconds, RFC 7489 §6.3) after each change.")
+
+
+@dataclass
+class Stage:
+    title: str
+    record: str
+    note: str
+    status: str = "next"  # done | current | next
+
+
+@dataclass
+class Plan:
+    domain: str
+    stages: list[Stage]
+    blocking: list[str] = field(default_factory=list)
+    hold: bool = False
+    hold_lines: list[str] = field(default_factory=list)
+
+
+def _position(run: Run, blocking: list[str]) -> int:
+    """Index of the current stage: the one the domain is in, or the first one to do."""
+    o = run.observations
+    if blocking:
+        return 0
+    p = o.get("dmarc_policy")
+    rua = "rua=" in (o.get("dmarc_record") or "")
+    pct = str(o.get("dmarc_pct") or "100")
+    if p not in ("quarantine", "reject") or not rua:
+        return 1
+    if p == "quarantine":
+        return 2 if pct != "100" else 3
+    return 4
+
+
+def build_plan(run: Run, rua_summary=None) -> Plan:
+    d = run.domain
+    rua_addr = f"mailto:dmarc@{d}"
+    blocking = sorted({f.key for f in run.findings if f.id in _BLOCKING})
+    stages = [
+        Stage("Fix SPF and DKIM for every sender", "(no DMARC change)",
+              "Every service that sends as this domain signs with DKIM d= in this domain or sends "
+              "from an SPF-aligned return path. Re-run the audit until no SPF/DKIM blocker is left."),
+        Stage("Monitor", f"v=DMARC1; p=none; rua={rua_addr}",
+              "Collect reports; nothing is blocked yet. " + RUA_CHECK),
+        Stage("Quarantine a sample", f"v=DMARC1; p=quarantine; pct=25; rua={rua_addr}",
+              "25% of failing mail is quarantined; the rest is treated as p=none (RFC 7489 §6.6.4). "
+              + RUA_CHECK),
+        Stage("Quarantine all", f"v=DMARC1; p=quarantine; rua={rua_addr}",
+              "All failing mail is quarantined. " + RUA_CHECK),
+        Stage("Reject", f"v=DMARC1; p=reject; rua={rua_addr}",
+              "Failing mail is rejected. Keep reading the reports: a new sender added later "
+              "without DKIM fails from day one."),
+    ]
+    pos = _position(run, blocking)
+    for i, s in enumerate(stages):
+        s.status = "done" if i < pos else ("current" if i == pos else "next")
+    plan = Plan(d, stages, blocking)
+    if rua_summary is not None and rua_summary.failing:
+        plan.hold = True
+        failing = sum(r.failing for r in rua_summary.failing)
+        plan.hold_lines = [f"{r.source_ip} ({r.header_from}): {r.failing} of {r.total} messages fail"
+                           for r in rua_summary.failing[:10]]
+        plan.hold_lines.insert(0, f"{failing} of {rua_summary.messages} messages in the reports "
+                                  "fail DMARC.")
+    return plan
+
+
+def render_plan(plan: Plan) -> str:
+    lines = [f"# Staged plan to p=reject: {plan.domain}", ""]
+    if plan.blocking:
+        lines += ["Blockers to fix first (from the audit): " + ", ".join(plan.blocking), ""]
+    if plan.hold:
+        lines += ["**Hold: do not tighten the policy yet.** Sources failing DMARC in the reports:", ""]
+        lines += [f"- {h}" for h in plan.hold_lines] + [""]
+    for i, s in enumerate(plan.stages, 1):
+        mark = {"done": "done", "current": "current step", "next": "next"}[s.status]
+        lines += [f"## {i}. {s.title} ({mark})", "", f"Record: `{s.record}`", "", s.note, ""]
+    return "\n".join(lines).rstrip() + "\n"

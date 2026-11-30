@@ -1,0 +1,65 @@
+{
+  "date": "2026-11-30",
+  "domain": "acme-shop.example",
+  "findings": [
+    {
+      "evidence": "v=DMARC1; p=quarantine; pct=25; rua=mailto:dmarc@acme-shop.example",
+      "fix": "Raise pct to 100 when the reports allow; the rest gets the next lower policy.",
+      "id": "DMARC-PCT",
+      "ref": "RFC 7489 \u00a76.3, \u00a76.6.4",
+      "severity": "medium",
+      "subject": "",
+      "title": "pct=25: the policy applies to 25% of failing mail"
+    },
+    {
+      "evidence": "v=DMARC1; p=quarantine; pct=25; rua=mailto:dmarc@acme-shop.example",
+      "fix": "Move to p=reject once the rua reports show no legitimate source failing.",
+      "id": "DMARC-P-QUARANTINE",
+      "ref": "RFC 7489 \u00a76.3",
+      "severity": "low",
+      "subject": "",
+      "title": "p=quarantine: one step short of reject"
+    },
+    {
+      "evidence": "_mta-sts.acme-shop.example: none",
+      "fix": "Optional: publish an MTA-STS policy to require TLS for inbound mail.",
+      "id": "MTASTS-MISSING",
+      "ref": "RFC 8461 \u00a73.1",
+      "severity": "info",
+      "subject": "",
+      "title": "No MTA-STS record (optional)"
+    },
+    {
+      "evidence": "_smtp._tls.acme-shop.example: none",
+      "fix": "Optional: publish v=TLSRPTv1; rua=mailto:<addr> to receive TLS reports.",
+      "id": "TLSRPT-MISSING",
+      "ref": "RFC 8460 \u00a73",
+      "severity": "info",
+      "subject": "",
+      "title": "No TLS-RPT record (optional)"
+    }
+  ],
+  "observations": {
+    "dkim_keys": {
+      "s1": {
+        "bits": 2048,
+        "type": "rsa"
+      },
+      "s2": {
+        "bits": 2048,
+        "type": "rsa"
+      }
+    },
+    "dmarc_found_at": "_dmarc.acme-shop.example",
+    "dmarc_pct": "25",
+    "dmarc_policy": "quarantine",
+    "dmarc_record": "v=DMARC1; p=quarantine; pct=25; rua=mailto:dmarc@acme-shop.example",
+    "spf_lookups": 1,
+    "spf_record": "v=spf1 include:_spf.esp.example -all",
+    "spf_void_lookups": 0
+  },
+  "selectors": [
+    "s1",
+    "s2"
+  ]
+}

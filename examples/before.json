@@ -1,0 +1,110 @@
+{
+  "date": "2026-11-16",
+  "domain": "acme-shop.example",
+  "findings": [
+    {
+      "evidence": "11 of 10: 1. acme-shop.example: include:_spf.esp.example; 2. acme-shop.example: include:inc0.esp.example; 3. acme-shop.example: include:inc1.esp.example; 4. acme-shop.example: include:inc2.esp.example; 5. acme-shop.example: include:inc3.esp.example; 6. acme-shop.example: include:inc4.esp.example; 7. acme-shop.example: include:inc5.esp.example; 8. acme-shop.example: include:inc6.esp.example; 9. acme-shop.example: include:inc7.esp.example; 10. acme-shop.example: include:inc8.esp.example; 11. acme-shop.example: include:retired-esp.example",
+      "fix": "Remove includes for senders no longer used, replace a/mx with ip4/ip6, or move a sender to a subdomain with its own SPF record.",
+      "id": "SPF-LOOKUP-LIMIT",
+      "ref": "RFC 7208 \u00a74.6.4",
+      "severity": "critical",
+      "subject": "",
+      "title": "11 DNS-querying terms, limit is 10 (permerror)"
+    },
+    {
+      "evidence": "include:retired-esp.example -> no v=spf1 TXT record",
+      "fix": "Remove include:retired-esp.example or replace it with the sender's current SPF include.",
+      "id": "SPF-TARGET-NONE",
+      "ref": "RFC 7208 \u00a75.2, \u00a76.1",
+      "severity": "critical",
+      "subject": "retired-esp.example",
+      "title": "include target has no SPF record (permerror)"
+    },
+    {
+      "evidence": "s2._domainkey.acme-shop.example: nxdomain",
+      "fix": "Publish the key the sending service gives you for this selector, or remove the selector from the audit if it is no longer used.",
+      "id": "DKIM-MISSING",
+      "ref": "RFC 6376 \u00a73.6.2.2",
+      "severity": "high",
+      "subject": "s2",
+      "title": "No DKIM key at selector s2"
+    },
+    {
+      "evidence": "v=spf1 include:_spf.esp.example include:inc0.esp.example include:inc1.esp.example include:inc2.esp.example include:inc3.esp.example include:inc4.esp.example include:inc5.esp.example include:inc6.esp.example include:inc7.esp.example include:inc8.esp.example include:retired-esp.example ?all",
+      "fix": "Replace ?all with -all, or ~all during a rollout.",
+      "id": "SPF-NEUTRAL-ALL",
+      "ref": "RFC 7208 \u00a78.2",
+      "severity": "high",
+      "subject": "",
+      "title": "?all gives no protection (neutral)"
+    },
+    {
+      "evidence": "s1._domainkey.acme-shop.example: 1024 bits",
+      "fix": "Rotate to a 2048-bit key on a new selector when the sender supports it.",
+      "id": "DKIM-1024",
+      "ref": "RFC 8301 \u00a73.2",
+      "severity": "medium",
+      "subject": "s1",
+      "title": "1024-bit RSA key: allowed, below the recommended 2048"
+    },
+    {
+      "evidence": "v=DMARC1; p=none",
+      "fix": "Add rua=mailto:<reports@acme-shop.example>.",
+      "id": "DMARC-NO-RUA",
+      "ref": "RFC 7489 \u00a76.3, \u00a77.2",
+      "severity": "medium",
+      "subject": "",
+      "title": "No rua: no aggregate reports to steer the rollout"
+    },
+    {
+      "evidence": "v=DMARC1; p=none",
+      "fix": "Read the rua reports, fix unaligned senders, then move to p=quarantine.",
+      "id": "DMARC-P-NONE",
+      "ref": "RFC 7489 \u00a76.3",
+      "severity": "medium",
+      "subject": "",
+      "title": "p=none: monitoring only, spoofed mail is not stopped"
+    },
+    {
+      "evidence": "_mta-sts.acme-shop.example: none",
+      "fix": "Optional: publish an MTA-STS policy to require TLS for inbound mail.",
+      "id": "MTASTS-MISSING",
+      "ref": "RFC 8461 \u00a73.1",
+      "severity": "info",
+      "subject": "",
+      "title": "No MTA-STS record (optional)"
+    },
+    {
+      "evidence": "_smtp._tls.acme-shop.example: none",
+      "fix": "Optional: publish v=TLSRPTv1; rua=mailto:<addr> to receive TLS reports.",
+      "id": "TLSRPT-MISSING",
+      "ref": "RFC 8460 \u00a73",
+      "severity": "info",
+      "subject": "",
+      "title": "No TLS-RPT record (optional)"
+    }
+  ],
+  "observations": {
+    "dkim_keys": {
+      "s1": {
+        "bits": 1024,
+        "type": "rsa"
+      },
+      "s2": {
+        "bits": null,
+        "type": null
+      }
+    },
+    "dmarc_found_at": "_dmarc.acme-shop.example",
+    "dmarc_pct": "100",
+    "dmarc_policy": "none",
+    "dmarc_record": "v=DMARC1; p=none",
+    "spf_lookups": 11,
+    "spf_record": "v=spf1 include:_spf.esp.example include:inc0.esp.example include:inc1.esp.example include:inc2.esp.example include:inc3.esp.example include:inc4.esp.example include:inc5.esp.example include:inc6.esp.example include:inc7.esp.example include:inc8.esp.example include:retired-esp.example ?all",
+    "spf_void_lookups": 1
+  },
+  "selectors": [
+    "s1",
+    "s2"
+  ]
+}

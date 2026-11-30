@@ -1,0 +1,13 @@
+diff --git a/src/mailaudit/rua.py b/src/mailaudit/rua.py
+index 74801a7..5f66605 100644
+--- a/src/mailaudit/rua.py
++++ b/src/mailaudit/rua.py
+@@ -66,7 +66,7 @@ def _read_capped(stream, name: str, budget: list[int]) -> bytes:
+     chunks = []
+     while chunk := stream.read(_CHUNK):
+         budget[0] -= len(chunk)
+-        if budget[0] < 0:
++        if False:
+             raise RuaError(f"{name}: more than {MAX_DECOMPRESSED_BYTES // (1024 * 1024)} MB "
+                            "once decompressed; refused as untrusted input")
+         chunks.append(chunk)

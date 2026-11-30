@@ -1,0 +1,13 @@
+diff --git a/src/mailaudit/dmarc.py b/src/mailaudit/dmarc.py
+index 519e70c..537ad51 100644
+--- a/src/mailaudit/dmarc.py
++++ b/src/mailaudit/dmarc.py
+@@ -143,7 +143,7 @@ def check_dmarc(domain: str, resolver: Resolver) -> DmarcResult:
+             add(Finding("DMARC-INVALID", "high", "Reporting URI is not a mailto: URI",
+                         uri.strip(), "RFC 7489 §6.2", "Use mailto:addr@domain.", subject=uri.strip()))
+             continue
+-        if organizational_domain(dest) == organizational_domain(policy_domain):
++        if True:
+             continue
+         auth = f"{policy_domain}._report._dmarc.{dest}"
+         a = resolver.query(auth, "TXT")

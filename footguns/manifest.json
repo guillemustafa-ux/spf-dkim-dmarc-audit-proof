@@ -1,0 +1,74 @@
+{
+  "spf-include-not-followed": {
+    "description": "Included SPF records are not walked: nested lookups and an included +all go unseen.",
+    "expectedFailures": [
+      "test_m_planted[spf-include-pass-all]",
+      "test_m0_",
+      "test_c3_"
+    ]
+  },
+  "spf-limit-off-by-one": {
+    "description": "The 10-lookup limit is checked as 11: a record with 11 lookups passes.",
+    "expectedFailures": [
+      "test_e1_",
+      "test_m_planted[spf-lookup-limit]",
+      "test_m0_",
+      "test_c2_",
+      "test_c3_"
+    ]
+  },
+  "spf-void-not-counted": {
+    "description": "Void lookups (NXDOMAIN or no records) are not counted.",
+    "expectedFailures": [
+      "test_e1_",
+      "test_m_planted[spf-void-limit]",
+      "test_m0_",
+      "test_c8_",
+      "test_c9_"
+    ]
+  },
+  "spf-mx-hosts-not-capped": {
+    "description": "An mx term resolving to more than 10 hosts is accepted.",
+    "expectedFailures": [
+      "test_m_planted[spf-mx-limit]",
+      "test_m0_",
+      "test_c7_"
+    ]
+  },
+  "dmarc-external-rua-trusted": {
+    "description": "rua/ruf addresses in another domain are accepted without its authorization record.",
+    "expectedFailures": [
+      "test_m_planted[dmarc-ext-unauth]",
+      "test_m0_"
+    ]
+  },
+  "dmarc-multiple-takes-first": {
+    "description": "Two DMARC records are read as one instead of as no policy.",
+    "expectedFailures": [
+      "test_m_planted[dmarc-multiple]",
+      "test_m0_"
+    ]
+  },
+  "dkim-1024-not-flagged": {
+    "description": "A 1024-bit RSA key is not reported.",
+    "expectedFailures": [
+      "test_e1_",
+      "test_m_planted[dkim-1024]",
+      "test_m0_",
+      "test_t1_",
+      "test_t3_"
+    ]
+  },
+  "headers-trust-every-ar": {
+    "description": "Authentication-Results headers from any authserv-id are trusted, so a forged one counts.",
+    "expectedFailures": [
+      "test_h3_forged_"
+    ]
+  },
+  "rua-no-size-cap": {
+    "description": "Compressed DMARC reports are decompressed without the 50 MB cap.",
+    "expectedFailures": [
+      "test_r4_"
+    ]
+  }
+}

@@ -1,0 +1,13 @@
+diff --git a/src/mailaudit/spf.py b/src/mailaudit/spf.py
+index a8ed6f1..a2855c4 100644
+--- a/src/mailaudit/spf.py
++++ b/src/mailaudit/spf.py
+@@ -157,7 +157,7 @@ class _Walk:
+                 ans = self.r.query(target, "MX")
+                 self.void(ans)
+                 hosts = [h.split()[-1] for h in ans.records] if ans.status == "ok" else []
+-                if len(hosts) > MX_LIMIT:
++                if False:
+                     self.add(Finding(
+                         "SPF-MX-LIMIT", "critical", f"mx resolves to more than {MX_LIMIT} hosts (permerror)",
+                         f"{domain}: {term} -> {len(hosts)} MX hosts", "RFC 7208 §4.6.4",

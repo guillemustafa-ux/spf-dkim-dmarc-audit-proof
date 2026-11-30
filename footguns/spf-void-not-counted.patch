@@ -1,0 +1,14 @@
+diff --git a/src/mailaudit/spf.py b/src/mailaudit/spf.py
+index a8ed6f1..419a786 100644
+--- a/src/mailaudit/spf.py
++++ b/src/mailaudit/spf.py
+@@ -61,8 +61,7 @@ class _Walk:
+         self.res.trace.append(f"{self.res.lookups}. {where}: {term}")
+ 
+     def void(self, answer) -> None:
+-        if answer.void:
+-            self.res.voids += 1
++        return  # footgun: void lookups are not counted
+ 
+     def fetch(self, domain: str, via: str) -> str | None:
+         """SPF record of an include or redirect target; findings on failure."""

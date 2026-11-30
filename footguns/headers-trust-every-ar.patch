@@ -1,0 +1,13 @@
+diff --git a/src/mailaudit/headers.py b/src/mailaudit/headers.py
+index db933d5..6887cf7 100644
+--- a/src/mailaudit/headers.py
++++ b/src/mailaudit/headers.py
+@@ -174,7 +174,7 @@ def analyze(raw: str, authserv_id: str | None = None, adkim: str = "r", aspf: st
+         notes.append(f"No authserv-id given: trusted the topmost Authentication-Results header "
+                      f"({authserv_id}). Pass the receiver's authserv-id to rule out a forged header.")
+     wanted = normalize(authserv_id) if authserv_id else None
+-    trusted = [r for aid, rs in parsed if aid == wanted for r in rs]
++    trusted = [r for aid, rs in parsed for r in rs]
+     ignored = sum(1 for aid, _ in parsed if aid != wanted)
+     if ignored:
+         notes.append(f"{ignored} Authentication-Results header(s) with another authserv-id ignored (RFC 8601 §5).")

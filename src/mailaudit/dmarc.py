@@ -70,6 +70,18 @@ def _dns_error(name: str, detail: str, subject: str = "") -> Finding:
                    "the zone's name servers.", subject=subject)
 
 
+def pct_value(raw: str) -> int | None:
+    """pct= as an integer from 0 to 100, or None when it is not one (RFC 7489 §6.3).
+
+    Leading zeros are accepted; the length is checked before int(), which refuses
+    strings over 4300 digits on Python 3.11+.
+    """
+    if not (raw.isascii() and raw.isdigit()):
+        return None
+    digits = raw.lstrip("0") or "0"
+    return int(digits) if len(digits) <= 3 and int(digits) <= 100 else None
+
+
 def check_dmarc(domain: str, resolver: Resolver) -> DmarcResult:
     domain = normalize(domain)
     res = DmarcResult()
@@ -132,11 +144,11 @@ def check_dmarc(domain: str, resolver: Resolver) -> DmarcResult:
 
     pct = seen.get("pct")
     if pct is not None:
-        if not (pct.isascii() and pct.isdigit()) or int(pct) > 100:
+        if pct_value(pct) is None:
             add(Finding("DMARC-INVALID", "high", "pct= is not an integer from 0 to 100",
                         recs[0], "RFC 7489 §6.3", "Use pct=<0-100> or remove it (default 100).",
                         subject="pct"))
-        elif int(pct) < 100 and p in ("quarantine", "reject"):
+        elif pct_value(pct) < 100 and p in ("quarantine", "reject"):
             add(Finding("DMARC-PCT", "medium",
                         f"pct={pct}: the policy applies to {pct}% of failing mail",
                         recs[0], "RFC 7489 §6.3, §6.6.4",

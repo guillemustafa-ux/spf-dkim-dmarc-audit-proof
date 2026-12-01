@@ -199,3 +199,16 @@ def test_y7_plan_reads_pct_as_a_number_and_flags_an_invalid_one():
     for policy in ("none", "reject"):  # the line shows whatever the policy
         assert "Fix pct= first" in render_plan(build_plan(run_with_dmarc(
             f"v=DMARC1; p={policy}; pct=abc; rua=mailto:dmarc@{D}")))
+
+
+def test_y8_a_huge_pct_is_invalid_not_a_crash():
+    huge = "1" * 5000  # int() refuses strings over 4300 digits on Python 3.11+
+    rec = f"v=DMARC1; p=quarantine; pct={huge}; rua=mailto:dmarc@{D}"
+    run = run_with_dmarc(rec)
+    assert any(f.id == "DMARC-INVALID" and f.subject == "pct" for f in run.findings)
+    p = build_plan(run)
+    assert [s.status for s in p.stages].index("current") == 2
+    assert "Fix pct= first" in render_plan(p)
+    leading = "0" * 5000 + "100"  # leading zeros alone still read as 100, as before
+    assert not any(f.id == "DMARC-INVALID" for f in run_with_dmarc(
+        f"v=DMARC1; p=quarantine; pct={leading}; rua=mailto:dmarc@{D}").findings)

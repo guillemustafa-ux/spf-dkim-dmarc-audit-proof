@@ -38,7 +38,7 @@ sentence are quoted in [docs/sources.md](docs/sources.md).
 ```bash
 python -m venv .venv && . .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install -e ".[test]"
-python -m pytest -q                                   # 101 tests
+python -m pytest -q                                   # 102 tests
 
 # Offline, against the sample zone (exit 1: critical or high findings present)
 mailaudit audit acme-shop.example -s s1 -s s2 --zone-file examples/zones/before.json --json before.json

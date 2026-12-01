@@ -9,6 +9,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from .audit import Run
+from .dmarc import pct_value
 from .report import dmarc_unreadable
 
 _BLOCKING = {"SPF-MISSING", "SPF-MULTIPLE", "SPF-PASS-ALL", "SPF-LOOKUP-LIMIT", "SPF-MX-LIMIT",
@@ -43,8 +44,7 @@ class Plan:
 
 def _pct(run: Run) -> int | None:
     """pct= as a number (default 100), or None when it is not an integer from 0 to 100."""
-    raw = str(run.observations.get("dmarc_pct", "100"))
-    return int(raw) if raw.isascii() and raw.isdigit() and int(raw) <= 100 else None
+    return pct_value(str(run.observations.get("dmarc_pct", "100")))
 
 
 def _position(run: Run, blocking: list[str]) -> int:
